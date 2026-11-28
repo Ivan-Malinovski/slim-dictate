@@ -14,7 +14,7 @@ If you want a keyboard or a Wear OS app, use Dictate Keyboard. Report problems w
   <img src="docs/media/pill-dictation.gif" width="412" alt="A dictation with the floating pill: the live text appears, then the result goes into the text field">
 </p>
 <p align="center">
-  <img src="docs/media/pill.jpg" width="412" alt="The floating pill records above the keyboard and shows the live text">
+  <img src="docs/media/swiftkey.jpg" width="412" alt="The Slim Dictate voice card above SwiftKey, with live text, a cancel button and a send button">
 </p>
 
 ## Changes from Dictate Keyboard

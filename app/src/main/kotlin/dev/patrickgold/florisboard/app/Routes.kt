@@ -19,6 +19,7 @@
 package dev.patrickgold.florisboard.app
 
 import androidx.compose.animation.AnimatedContentScope
+import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -53,6 +54,10 @@ import dev.patrickgold.florisboard.app.ext.ExtensionListScreenType
 import dev.patrickgold.florisboard.app.ext.ExtensionViewScreen
 import dev.patrickgold.florisboard.app.settings.HomeScreen
 import dev.patrickgold.florisboard.app.settings.search.SettingsSearchScreen
+import dev.patrickgold.florisboard.app.settings.slim.SlimAdvancedScreen
+import dev.patrickgold.florisboard.app.settings.slim.SlimDictionaryScreen
+import dev.patrickgold.florisboard.app.settings.slim.SlimSettingsScreen
+import dev.patrickgold.florisboard.app.settings.slim.slimTabFor
 import dev.patrickgold.florisboard.app.settings.about.AboutScreen
 import dev.patrickgold.florisboard.app.settings.about.DataAttributionsScreen
 import dev.patrickgold.florisboard.app.settings.about.ProjectLicenseScreen
@@ -126,6 +131,10 @@ inline fun <reified T : Any> NavGraphBuilder.composableWithDeepLink(
     )
 }
 
+// Slim Dictate: true when both ends of a navigation are bottom tabs.
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.isTabSwitch(): Boolean =
+    slimTabFor(initialState.destination) != null && slimTabFor(targetState.destination) != null
+
 object Routes {
     object Setup {
         @Serializable
@@ -141,6 +150,21 @@ object Routes {
         @Serializable
         @Deeplink("settings/home")
         object Home
+
+        // Slim Dictate: the redesigned tabs (Home and DictateStyles are the other two) and the page behind
+        // "Advanced". [SlimDictionary.tab] is 0 for words and 1 for shortcuts; [SlimDictionary.add] starts
+        // adding one.
+        @Serializable
+        @Deeplink("settings/slim/dictionary")
+        data class SlimDictionary(val tab: Int = 0, val add: Boolean = false)
+
+        @Serializable
+        @Deeplink("settings/slim/settings")
+        object SlimSettings
+
+        @Serializable
+        @Deeplink("settings/slim/advanced")
+        object SlimAdvanced
 
         @Serializable
         @Deeplink("settings/search")
@@ -407,18 +431,23 @@ object Routes {
             modifier = modifier,
             navController = navController,
             startDestination = startDestination,
+            // Slim Dictate: switching tabs fades in place; going into a page and back moves as before.
             enterTransition = {
-                slideIn { IntOffset(it.width, 0) } + fadeIn()
+                if (isTabSwitch()) fadeIn() else slideIn { IntOffset(it.width, 0) } + fadeIn()
             },
             exitTransition = {
-                slideOut { IntOffset(-it.width, 0) } + fadeOut()
+                if (isTabSwitch()) fadeOut() else slideOut { IntOffset(-it.width, 0) } + fadeOut()
             },
-            popEnterTransition = { EnterTransition.None },
+            popEnterTransition = { if (isTabSwitch()) fadeIn() else EnterTransition.None },
             popExitTransition = {
-                scaleOut(
-                    targetScale = 0.85F,
-                    transformOrigin = TransformOrigin(pivotFractionX = 0.8f, pivotFractionY = 0.5f)
-                ) + fadeOut(spring(stiffness = Spring.StiffnessMedium))
+                if (isTabSwitch()) {
+                    fadeOut()
+                } else {
+                    scaleOut(
+                        targetScale = 0.85F,
+                        transformOrigin = TransformOrigin(pivotFractionX = 0.8f, pivotFractionY = 0.5f)
+                    ) + fadeOut(spring(stiffness = Spring.StiffnessMedium))
+                }
             },
         ) {
             composable<Setup.Screen> { SetupScreen() }
@@ -428,6 +457,12 @@ object Routes {
             }
 
             composableWithDeepLink(Settings.Home::class) { HomeScreen() }
+            composableWithDeepLink(Settings.SlimDictionary::class) { navBackStack ->
+                val payload = navBackStack.toRoute<Settings.SlimDictionary>()
+                SlimDictionaryScreen(startTab = payload.tab, add = payload.add)
+            }
+            composableWithDeepLink(Settings.SlimSettings::class) { SlimSettingsScreen() }
+            composableWithDeepLink(Settings.SlimAdvanced::class) { SlimAdvancedScreen() }
             composableWithDeepLink(Settings.Search::class) { SettingsSearchScreen() }
 
             composableWithDeepLink(Settings.Dictate::class) { DictateScreen() }

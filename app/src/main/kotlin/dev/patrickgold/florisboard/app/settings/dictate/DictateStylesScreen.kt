@@ -10,56 +10,79 @@
 
 package dev.patrickgold.florisboard.app.settings.dictate
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.patrickgold.florisboard.app.FlorisPreferenceStore
 import dev.patrickgold.florisboard.app.LocalNavController
 import dev.patrickgold.florisboard.app.Routes
+import dev.patrickgold.florisboard.app.settings.slim.SlimButton
+import dev.patrickgold.florisboard.app.settings.slim.SlimCard
+import dev.patrickgold.florisboard.app.settings.slim.SlimGroup
+import dev.patrickgold.florisboard.app.settings.slim.SlimPage
+import dev.patrickgold.florisboard.app.settings.slim.SlimRow
+import dev.patrickgold.florisboard.app.settings.slim.SlimScreenPlan
+import dev.patrickgold.florisboard.app.settings.slim.ToneChoice
+import dev.patrickgold.florisboard.dictate.provider.ProviderRegistry
+import dev.patrickgold.florisboard.dictate.provider.rewordingBlocker
+import dev.patrickgold.florisboard.dictate.provider.rewordingKeyFor
 import dev.patrickgold.florisboard.dictate.styles.AppStyle
-import dev.patrickgold.florisboard.dictate.styles.AppStyles
 import dev.patrickgold.florisboard.lib.compose.FlorisScreen
 import dev.patrickgold.jetpref.datastore.model.collectAsState
+import dev.patrickgold.jetpref.material.ui.JetPrefAlertDialog
 import dev.patrickgold.jetpref.material.ui.JetPrefListItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -69,91 +92,246 @@ import org.florisboard.lib.compose.florisScrollbar
 import org.florisboard.lib.compose.rippleClickable
 
 /** Starting points for the tone box: tapping one fills it, and it can be edited from there. */
-private val TonePresets = listOf(
-    "Casual" to AppStyles.CHAT_TONE,
-    "Professional" to "Clear and polite, complete sentences, no slang. Do not make it longer.",
-    "Short and direct" to "As short as it can be while keeping everything that was said. Drop pleasantries and padding.",
-)
+private val TonePresets = ToneChoice.entries.filter { it.tone.isNotEmpty() }.map { it.label to it.tone }
 
-/** The list of styles: what each one is for, an on/off switch, and a way to add one. */
+/**
+ * The Tone tab: one chip per style, the ready-made tones as cards with an example of each, and the way to the
+ * editor for everything else (own tone, apps, layout).
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun DictateStylesScreen() = FlorisScreen {
-    title = "Styles per app"
-    previewFieldVisible = false
-    iconSpaceReserved = true
-
+fun DictateStylesScreen() = SlimPage(
+    title = "Sound right\nin every app",
+    subtitle = "Pick an app, then pick how your words should come out.",
+) {
     val prefs by FlorisPreferenceStore
+    val navController = LocalNavController.current
+    val scope = rememberCoroutineScope()
+    val colors = MaterialTheme.colorScheme
+    val styles by prefs.dictate.appStyles.collectAsState()
+    var chosen by rememberSaveable { mutableIntStateOf(0) }
+    val index = chosen.coerceIn(0, (styles.items.size - 1).coerceAtLeast(0))
+    val style = styles.items.getOrNull(index)
+    // A tone the user wrote is not dropped on one tap: this holds the choice until they confirm it.
+    var replacing by remember { mutableStateOf<ToneChoice?>(null) }
 
-    content {
-        val navController = LocalNavController.current
-        val coroutineScope = rememberCoroutineScope()
-        val styles by prefs.dictate.appStyles.collectAsState()
+    ToneNeedsAi()
 
-        Text(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            text = "A style changes how a dictation reads in the apps you give it: the tone the model " +
-                "writes in, and whether each sentence goes on its own line without a full stop. " +
-                "An app with no style is left as it is.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        for ((index, style) in styles.items.withIndex()) {
-            Card(
+    FlowRow(
+        modifier = Modifier.fillMaxWidth().padding(top = 20.dp).selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        styles.items.forEachIndexed { i, item ->
+            val selected = i == index
+            Surface(
                 modifier = Modifier
-                    .padding(horizontal = 16.dp, vertical = 4.dp)
-                    .fillMaxWidth()
-                    .clickable { navController.navigate(Routes.Settings.DictateStyleEdit(index)) },
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                    .clip(CircleShape)
+                    .selectable(selected = selected, role = Role.Tab, onClick = { chosen = i }),
+                shape = CircleShape,
+                color = if (selected) colors.onSurface else colors.surfaceContainer,
+                contentColor = if (selected) colors.background else colors.onSurface,
+                border = BorderStroke(1.dp, if (selected) colors.onSurface else colors.outlineVariant),
             ) {
-                Row(
-                    modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                Box(
+                    modifier = Modifier.heightIn(min = 44.dp).padding(horizontal = 18.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            style.name.ifBlank { "Untitled" },
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
-                            summaryOf(style),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    Switch(
-                        checked = style.enabled,
-                        onCheckedChange = { on ->
-                            coroutineScope.launch { prefs.dictate.appStyles.set(styles.set(index, style.copy(enabled = on))) }
-                        },
-                    )
+                    Text(item.name.ifBlank { "Untitled" }, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
-        Button(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+        Surface(
             onClick = { navController.navigate(Routes.Settings.DictateStyleEdit(-1)) },
+            modifier = Modifier.size(44.dp),
+            shape = CircleShape,
+            color = colors.background,
+            border = BorderStroke(1.dp, colors.outlineVariant),
         ) {
-            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.size(8.dp))
-            Text("Add a style")
+            Box(contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.Add, contentDescription = "Add an app", modifier = Modifier.size(20.dp))
+            }
         }
-        Spacer(Modifier.height(16.dp))
+    }
+
+    if (style == null) {
+        SlimCard(modifier = Modifier.padding(top = 20.dp)) {
+            Text("No apps yet", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(
+                "Add one to give it its own tone. Other apps get your words as you say them.",
+                modifier = Modifier.padding(top = 6.dp),
+                fontSize = 15.sp,
+                lineHeight = 22.sp,
+                color = colors.onSurfaceVariant,
+            )
+            SlimButton(
+                "Add an app",
+                onClick = { navController.navigate(Routes.Settings.DictateStyleEdit(-1)) },
+                modifier = Modifier.padding(top = 16.dp),
+                icon = Icons.Default.Add,
+            )
+        }
+        return@SlimPage
+    }
+
+    fun write(updated: AppStyle) {
+        scope.launch { prefs.dictate.appStyles.set(styles.set(index, updated)) }
+    }
+
+    if (!style.enabled) {
+        SlimCard(modifier = Modifier.padding(top = 16.dp), soft = true) {
+            Text(
+                "${style.name.ifBlank { "This style" }} is switched off",
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                "Its apps get your words as you say them. Pick a tone to switch it on.",
+                modifier = Modifier.padding(top = 4.dp),
+                fontSize = 15.sp,
+                lineHeight = 22.sp,
+            )
+            SlimButton("Switch on", onClick = { write(style.copy(enabled = true)) }, modifier = Modifier.padding(top = 14.dp))
+        }
+    }
+
+    val current = SlimScreenPlan.toneOf(style)
+    Column(
+        modifier = Modifier.padding(top = 20.dp).selectableGroup(),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        for (choice in ToneChoice.entries) {
+            // The user's own tone is listed only while it is the one in use.
+            if (choice == ToneChoice.Own && current != ToneChoice.Own) continue
+            ToneCard(
+                label = choice.label,
+                example = if (choice == ToneChoice.Own) style.tone.trim() else choice.example,
+                selected = choice == current,
+                onClick = {
+                    when {
+                        choice == ToneChoice.Own -> navController.navigate(Routes.Settings.DictateStyleEdit(index))
+                        SlimScreenPlan.replacesOwnTone(style, choice) -> replacing = choice
+                        else -> write(SlimScreenPlan.withTone(style, choice))
+                    }
+                },
+            )
+        }
+    }
+
+    SlimGroup(modifier = Modifier.padding(top = 12.dp)) {
+        SlimRow("Write your own tone", onClick = { navController.navigate(Routes.Settings.DictateStyleEdit(index)) })
+        SlimRow(
+            "Apps and layout",
+            summary = summaryOf(style),
+            onClick = { navController.navigate(Routes.Settings.DictateStyleEdit(index)) },
+        )
+    }
+
+    replacing?.let { choice ->
+        JetPrefAlertDialog(
+            title = "Replace your own tone?",
+            confirmLabel = "Replace",
+            onConfirm = {
+                write(SlimScreenPlan.withTone(style, choice))
+                replacing = null
+            },
+            dismissLabel = "Cancel",
+            onDismiss = { replacing = null },
+        ) {
+            Text("The tone you wrote for ${style.name.ifBlank { "this style" }} will be removed.")
+        }
+    }
+}
+
+/** A tone is written by a rewriting model. Says so when none can be asked, with the way to set one up. */
+@Composable
+private fun ColumnScope.ToneNeedsAi() {
+    val prefs by FlorisPreferenceStore
+    val navController = LocalNavController.current
+    val rewordingOn by prefs.dictate.rewordingEnabled.collectAsState()
+    val rewordingId by prefs.dictate.rewordingProviderId.collectAsState()
+    val transcriptionId by prefs.dictate.transcriptionProviderId.collectAsState()
+    val accounts by prefs.dictate.providerAccounts.collectAsState()
+
+    // The same check the dictation makes before it asks for a rewording.
+    val account = accounts.getOrEmpty(rewordingId)
+    val preset = if (account.isCustom) {
+        ProviderRegistry.custom(account.customBaseUrl, realtime = account.customRealtime)
+    } else {
+        ProviderRegistry.byId(account.providerId) ?: ProviderRegistry.OPENAI
+    }
+    val key = rewordingKeyFor(account, accounts.getOrEmpty(transcriptionId))
+    val noModel = rewordingBlocker(account, preset, key) != null
+    if (!noModel && rewordingOn) return
+
+    SlimCard(modifier = Modifier.padding(top = 20.dp), soft = true) {
+        Text("Tones need AI cleanup", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text(
+            if (noModel) {
+                "An online AI model writes the tone. Connect an OpenRouter account to use it. " +
+                    "A sentence per line works without it."
+            } else {
+                "AI rewriting is switched off, so no tone is applied. A sentence per line still works."
+            },
+            modifier = Modifier.padding(top = 4.dp),
+            fontSize = 15.sp,
+            lineHeight = 22.sp,
+        )
+        SlimButton(
+            if (noModel) "Open Smart cleanup" else "Open rewriting settings",
+            onClick = {
+                navController.navigate(if (noModel) Routes.Settings.DictateJev else Routes.Settings.DictateRewording)
+            },
+            modifier = Modifier.padding(top = 14.dp),
+        )
+    }
+}
+
+@Composable
+private fun ToneCard(label: String, example: String, selected: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(24.dp)
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
+        shape = shape,
+        color = colors.surfaceContainer,
+        border = BorderStroke(2.dp, if (selected) colors.primary else Color.Transparent),
+    ) {
+        Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(label, modifier = Modifier.weight(1f), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Box(
+                    Modifier
+                        .size(22.dp)
+                        .border(
+                            width = if (selected) 7.dp else 2.dp,
+                            color = if (selected) colors.primary else colors.onSurfaceVariant,
+                            shape = CircleShape,
+                        ),
+                )
+            }
+            Surface(
+                modifier = Modifier.padding(top = 10.dp),
+                shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomEnd = 16.dp, bottomStart = 4.dp),
+                color = colors.surfaceContainerHighest,
+            ) {
+                Text(
+                    example,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    fontSize = 15.sp,
+                    lineHeight = 21.sp,
+                )
+            }
+        }
     }
 }
 
 private fun summaryOf(style: AppStyle): String {
     val apps = style.packages.size.let { if (it == 0) "No apps yet" else "$it ${if (it == 1) "app" else "apps"}" }
-    val parts = buildList {
-        add(apps)
-        if (style.wantsTone) add("tone")
-        if (style.sentencesOnLines) add("a sentence per line")
-    }
-    return parts.joinToString(" · ")
+    return if (style.sentencesOnLines) "$apps · a sentence per line" else apps
 }
 
 /** One style: its name, tone, layout and apps. [index] is -1 for a new one. Saved with the button. */
@@ -176,6 +354,7 @@ fun DictateStyleEditScreen(index: Int) = FlorisScreen {
         var name by remember { mutableStateOf(initial.name) }
         var tone by remember { mutableStateOf(initial.tone) }
         var lines by remember { mutableStateOf(initial.sentencesOnLines) }
+        var enabled by remember { mutableStateOf(initial.enabled) }
         var selected by remember { mutableStateOf(initial.packages.toSet()) }
         var search by remember { mutableStateOf("") }
 
@@ -227,6 +406,14 @@ fun DictateStyleEditScreen(index: Int) = FlorisScreen {
                             }
                         }
                     }
+                }
+                item {
+                    JetPrefListItem(
+                        modifier = Modifier.rippleClickable { enabled = !enabled },
+                        text = "Use this style",
+                        secondaryText = "Off: these apps get your words as you say them.",
+                        trailing = { Switch(checked = enabled, onCheckedChange = null) },
+                    )
                 }
                 item {
                     JetPrefListItem(
@@ -301,6 +488,7 @@ fun DictateStyleEditScreen(index: Int) = FlorisScreen {
                             name = name.trim(),
                             tone = tone.trim(),
                             sentencesOnLines = lines,
+                            enabled = enabled,
                             packages = selected.sorted(),
                         )
                         coroutineScope.launch {

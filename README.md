@@ -67,8 +67,8 @@ The setup helps you to do these things:
 5. Add names that you use often, and select the spoken commands.
 6. Try a dictation.
 
-You can skip each step. The Home screen shows what is still necessary. To see the setup again, tap **Setup guide** on
-the Home screen. To use a cloud provider or a different model, open **AI providers**.
+You can skip each step. The Home screen shows what is still necessary. To see the setup again, open **Settings** and
+tap **Setup guide**. To use a cloud provider or a different model, open **Settings** and tap **Speech engine**.
 
 The app ID is `slimdictate.malinov.ski`. You can have Slim Dictate and Dictate Keyboard on the same device. Use only
 one floating pill at a time.
@@ -83,7 +83,7 @@ For on-device transcription, we recommend these two models. Both know 25 Europea
 | [Fluid Speech Pro](https://huggingface.co/FluidVoice-Labs/fluid-speech-pro) by FluidVoice | Approximately 730 MB | Fewer errors than Parakeet Ultra in a test by Dictate Keyboard, but a little slower |
 | [Parakeet Ultra](https://huggingface.co/moondream/parakeet-ultra) by moondream | Approximately 670 MB | A little faster and smaller |
 
-To download a model, open **AI providers**.
+To download a model, open **Settings** and tap **Speech engine**.
 
 ## Accessibility service
 
@@ -98,7 +98,7 @@ We recommend that you turn on the service, also if you dictate only from a keybo
 
 To turn on the service:
 
-1. On the Home screen, tap the accessibility line under **Finish setup**.
+1. On the Home screen, tap **Turn it on** in the card about unfinished setup.
 2. Tap **Open accessibility settings**.
 3. In the Android list, select **Slim Dictate** and turn it on.
 
@@ -156,7 +156,7 @@ The Jev steps below need an OpenRouter API key. Without this key, Slim Dictate d
 
 You can get the key without copying it:
 
-1. Tap **Sign in with OpenRouter** in the setup, or on the **Jev** screen.
+1. Tap **Sign in with OpenRouter** in the setup, or on the **Smart cleanup** screen.
 2. Approve Slim Dictate on the OpenRouter page in your browser. The page suggests a spending limit of 5 USD for this
    app. You can change the limit.
 3. The browser returns to Slim Dictate. If it does not, open Slim Dictate again.
@@ -192,7 +192,7 @@ Slim Dictate does the same with your custom words. If it uses the same name from
 name to your custom words.
 
 The screen read has a short time limit, so it can miss some text. It does not read password fields, text that you
-cannot see or the screens of Slim Dictate. To turn off these functions, open **Jev & spoken words**.
+cannot see or the screens of Slim Dictate. To turn off these functions, open **Settings** and tap **Smart cleanup**.
 
 ### Language model
 
@@ -231,8 +231,8 @@ used a desktop version of this cleanup and a shorter prompt.
 
 In the same test, the Jev check took approximately 0.25 seconds. These numbers are not a benchmark.
 
-You can select a different model under **AI providers**. Keep reasoning off for Qwen. With reasoning on, it gave no
-text.
+You can select a different model on the **AI providers** screen (**Settings**, then **Speech engine**). Keep reasoning
+off for Qwen. With reasoning on, it gave no text.
 
 ## Default settings
 

@@ -196,3 +196,13 @@ from English only, so a pair of two other languages is translated through Englis
   - ruy, © Google, Apache License 2.0; cpuinfo, BSD 2-Clause; simd_utils, BSD 2-Clause;
     PCRE2, BSD 3-Clause; yaml-cpp and pathie-cpp, MIT / BSD 2-Clause; ssplit-cpp, Apache License 2.0.
 
+
+
+11. Figtree typeface (the app's screens)
+----------------------------------------
+
+Files: res/font/figtree.ttf (bundled, unmodified)
+
+  - Figtree, Copyright 2022 The Figtree Project Authors, SIL Open Font License 1.1.
+    https://github.com/erikdkennedy/figtree
+    The licence text is in assets/license/figtree_ofl.txt.

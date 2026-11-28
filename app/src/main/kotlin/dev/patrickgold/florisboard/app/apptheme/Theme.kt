@@ -42,6 +42,17 @@ fun getColorScheme(
     val prefs by FlorisPreferenceStore
     val accentColor by prefs.other.accentColor.collectAsState()
 
+    // Slim Dictate: its own colours until another accent colour is picked in Advanced; a picked colour (or the
+    // system's) builds the scheme from that colour as before.
+    if (accentColor == prefs.other.accentColor.default) {
+        val isDark = when (theme) {
+            AppTheme.AUTO, AppTheme.AUTO_AMOLED -> isSystemInDarkTheme()
+            AppTheme.DARK, AppTheme.AMOLED_DARK -> true
+            AppTheme.LIGHT -> false
+        }
+        return slimColorScheme(isDark, isAmoled = theme == AppTheme.AUTO_AMOLED || theme == AppTheme.AMOLED_DARK)
+    }
+
     val seedColor = systemAccentOrDefault(accentColor)
 
     return when (theme) {
@@ -91,7 +102,8 @@ fun FlorisAppTheme(
 
     MaterialTheme(
         colorScheme = colors,
-        typography = Typography,
+        // Slim Dictate: Figtree.
+        typography = SlimTypography,
         content = content,
     )
 }

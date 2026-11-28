@@ -354,8 +354,9 @@ fun DictateMappingsScreen() = FlorisScreen {
     }
 }
 
+// Slim Dictate: the Dictionary tab opens this editor too.
 @Composable
-private fun MappingEditorDialog(
+internal fun MappingEditorDialog(
     mapping: DictateMappings.Mapping,
     onDismiss: () -> Unit,
     onSave: (DictateMappings.Mapping) -> Unit,

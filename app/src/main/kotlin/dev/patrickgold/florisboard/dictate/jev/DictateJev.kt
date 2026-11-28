@@ -9,7 +9,7 @@ import dev.patrickgold.florisboard.dictate.customWordList
 
 /** Glue between the preferences, the controller and the Jev gate / local rules. */
 object DictateJev {
-    /** The key Jev is called with: the one set on the Jev screen, else the OpenRouter account's. */
+    /** The key Jev is called with: the one set on the Smart cleanup screen, else the OpenRouter account's. */
     fun apiKey(prefs: FlorisPreferenceModel): String =
         prefs.dictate.jevApiKey.get().trim()
             .ifBlank { prefs.dictate.providerAccounts.get()["openrouter"]?.apiKey.orEmpty().trim() }

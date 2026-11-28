@@ -1,35 +1,60 @@
 package dev.patrickgold.florisboard.app.settings.dictate
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccessTime
-import androidx.compose.material.icons.filled.AutoFixHigh
-import androidx.compose.material.icons.filled.Cancel
-import androidx.compose.material.icons.filled.Key
-import androidx.compose.material.icons.filled.Login
-import androidx.compose.material.icons.filled.Spellcheck
-import androidx.compose.material.icons.filled.Send
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.School
-import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.patrickgold.florisboard.app.FlorisPreferenceStore
+import dev.patrickgold.florisboard.app.LocalNavController
+import dev.patrickgold.florisboard.app.settings.slim.SlimButton
+import dev.patrickgold.florisboard.app.settings.slim.SlimCard
+import dev.patrickgold.florisboard.app.settings.slim.SlimGroup
+import dev.patrickgold.florisboard.app.settings.slim.SlimPage
+import dev.patrickgold.florisboard.app.settings.slim.SlimRowShape
+import dev.patrickgold.florisboard.app.settings.slim.SlimSectionLabel
+import dev.patrickgold.florisboard.app.settings.slim.SlimSwitchRow
 import dev.patrickgold.florisboard.app.setup.KeyCheck
 import dev.patrickgold.florisboard.app.setup.SlimSetupPlan
+import dev.patrickgold.florisboard.app.setup.saveOpenRouterKey
 import dev.patrickgold.florisboard.dictate.jev.DictateJev
 import dev.patrickgold.florisboard.dictate.openrouter.OpenRouterSignIn
 import dev.patrickgold.florisboard.dictate.openrouter.SignInFailure
 import dev.patrickgold.florisboard.dictate.openrouter.SignInState
-import dev.patrickgold.florisboard.lib.compose.FlorisScreen
+import dev.patrickgold.jetpref.datastore.model.PreferenceData
 import dev.patrickgold.jetpref.datastore.model.collectAsState
-import dev.patrickgold.jetpref.datastore.ui.Preference
-import dev.patrickgold.jetpref.datastore.ui.PreferenceGroup
-import dev.patrickgold.jetpref.datastore.ui.SwitchPreference
+import dev.patrickgold.jetpref.material.ui.JetPrefAlertDialog
+import kotlinx.coroutines.launch
 
 /** What to say when a sign-in ended without a key; shared with the setup. */
 internal fun signInProblem(reason: SignInFailure): String = when (reason) {
@@ -40,130 +65,299 @@ internal fun signInProblem(reason: SignInFailure): String = when (reason) {
     is SignInFailure.Refused -> "OpenRouter did not complete the sign-in (HTTP ${reason.httpCode}). Try again."
 }
 
-/** Local addition: Jev in front of the LLM, plus the spoken cancel/submit words. */
+/** Local addition, "Smart cleanup": Jev in front of the LLM, plus the spoken cancel and send words. */
 @Composable
-fun DictateJevScreen() = FlorisScreen {
-    title = "Jev & spoken words"
-    previewFieldVisible = false
-    iconSpaceReserved = true
+fun DictateJevScreen() {
+    val navController = LocalNavController.current
+    SlimPage(
+        title = "Smart cleanup",
+        subtitle = "Speak freely. It tidies up before the text appears.",
+        onBack = { navController.popBackStack() },
+    ) {
+        val prefs by FlorisPreferenceStore
+        val scope = rememberCoroutineScope()
+        val enabled by prefs.dictate.jevEnabled.collectAsState()
+        val fillers by prefs.dictate.jevHybrid.collectAsState()
+        val names by prefs.dictate.jevTermRepair.collectAsState()
+        val screen by prefs.dictate.jevScreenVocab.collectAsState()
+        val learn by prefs.dictate.jevLearnWords.collectAsState()
+        val times by prefs.dictate.jevTimes.collectAsState()
+        val accounts by prefs.dictate.providerAccounts.collectAsState()
+        val jevKey by prefs.dictate.jevApiKey.collectAsState()
+        val savedKey = remember(accounts, jevKey) { DictateJev.apiKey(prefs) }
 
+        fun set(pref: PreferenceData<Boolean>, value: Boolean) {
+            scope.launch { pref.set(value) }
+        }
+
+        ExampleCard(
+            enabled = enabled,
+            connected = savedKey.isNotEmpty(),
+            onChange = { set(prefs.dictate.jevEnabled, it) },
+        )
+
+        SlimSectionLabel("What gets fixed")
+        SlimGroup {
+            SlimSwitchRow(
+                "Ums and uhs",
+                summary = "Cuts them and stutters without rewriting. Off: the AI model does it.",
+                checked = fillers,
+                enabled = enabled,
+                onCheckedChange = { set(prefs.dictate.jevHybrid, it) },
+            )
+            SlimSwitchRow(
+                "Names",
+                summary = "Fixes names it heard wrong",
+                checked = names,
+                enabled = enabled,
+                onCheckedChange = { set(prefs.dictate.jevTermRepair, it) },
+            )
+            SlimSwitchRow(
+                "Look at names on screen",
+                summary = "Helps spell them. Only names that match what you said are sent.",
+                checked = screen,
+                enabled = enabled && names,
+                onCheckedChange = { set(prefs.dictate.jevScreenVocab, it) },
+            )
+            SlimSwitchRow(
+                "Learn new names",
+                summary = "A name on your screen is saved after three fixes",
+                checked = learn,
+                enabled = enabled && names && screen,
+                onCheckedChange = { set(prefs.dictate.jevLearnWords, it) },
+            )
+            SlimSwitchRow(
+                "Afternoon times",
+                summary = "“Four thirty” becomes 16:30, unless you say a.m.",
+                checked = times,
+                enabled = enabled,
+                onCheckedChange = { set(prefs.dictate.jevTimes, it) },
+            )
+        }
+
+        // These two work on the phone, with or without the rest.
+        SlimSectionLabel("Voice commands")
+        SlimGroup {
+            WordCommand(
+                title = "End with this to throw it away",
+                hint = "cancel, annuller",
+                enabledPref = prefs.dictate.cancelWordEnabled,
+                wordsPref = prefs.dictate.cancelWords,
+            )
+            WordCommand(
+                title = "End with this to send it",
+                summary = "The word is removed and Enter is pressed",
+                hint = "submit",
+                enabledPref = prefs.dictate.submitWordEnabled,
+                wordsPref = prefs.dictate.submitWord,
+            )
+        }
+
+        SlimSectionLabel("AI cleanup")
+        AccountCard(savedKey)
+    }
+}
+
+/** What the cleanup does, shown on a made-up sentence, with the main switch under it. */
+@Composable
+private fun ColumnScope.ExampleCard(enabled: Boolean, connected: Boolean, onChange: (Boolean) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    SlimCard(modifier = Modifier.padding(top = 20.dp)) {
+        Text("You say", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurfaceVariant)
+        Text(
+            "um, can we, uh, meet at four thirty",
+            modifier = Modifier.padding(top = 6.dp),
+            fontSize = 16.sp,
+            lineHeight = 23.sp,
+            color = colors.onSurfaceVariant,
+        )
+        Text(
+            "It types",
+            modifier = Modifier.padding(top = 14.dp),
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = colors.onSurfaceVariant,
+        )
+        Surface(
+            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+            shape = RoundedCornerShape(16.dp),
+            color = colors.primaryContainer,
+            contentColor = colors.onPrimaryContainer,
+        ) {
+            Text(
+                "Can we meet at 16:30?",
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                fontSize = 18.sp,
+                lineHeight = 24.sp,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+        HorizontalDivider(modifier = Modifier.padding(top = 14.dp), color = colors.outlineVariant)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .toggleable(value = enabled, role = Role.Switch, onValueChange = onChange)
+                .padding(top = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "Tidy up my dictation",
+                modifier = Modifier.weight(1f),
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            Switch(checked = enabled, onCheckedChange = null, modifier = Modifier.padding(vertical = 8.dp))
+        }
+        if (enabled && !connected) {
+            Text(
+                "Not working yet: it needs an OpenRouter account. Connect one below.",
+                modifier = Modifier.padding(top = 6.dp),
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+                color = colors.error,
+            )
+        }
+    }
+}
+
+/** A spoken command: its switch, and the word or words that trigger it. */
+@Composable
+private fun WordCommand(
+    title: String,
+    hint: String,
+    summary: String? = null,
+    enabledPref: PreferenceData<Boolean>,
+    wordsPref: PreferenceData<String>,
+) {
+    val scope = rememberCoroutineScope()
+    val colors = MaterialTheme.colorScheme
+    val enabled by enabledPref.collectAsState()
+    // The field owns its text: reading each keystroke back from the preference would move the cursor.
+    var words by rememberSaveable { mutableStateOf(wordsPref.get()) }
+
+    Column {
+        SlimSwitchRow(
+            title,
+            summary = summary,
+            checked = enabled,
+            onCheckedChange = { scope.launch { enabledPref.set(it) } },
+        )
+        if (enabled) {
+            Surface(modifier = Modifier.fillMaxWidth(), shape = SlimRowShape, color = colors.surfaceContainer) {
+                TextField(
+                    value = words,
+                    onValueChange = {
+                        words = it
+                        scope.launch { wordsPref.set(it) }
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 16.dp, bottom = 14.dp),
+                    singleLine = true,
+                    placeholder = { Text(hint) },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = colors.surfaceContainerHighest,
+                        unfocusedContainerColor = colors.surfaceContainerHighest,
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                    ),
+                )
+            }
+        }
+    }
+}
+
+/** The OpenRouter account the online fixes run on: sign in, or paste a key. */
+@Composable
+private fun ColumnScope.AccountCard(savedKey: String) {
     val prefs by FlorisPreferenceStore
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val colors = MaterialTheme.colorScheme
+    val signIn by OpenRouterSignIn.state.collectAsState()
+    var pasting by remember { mutableStateOf(false) }
 
-    content {
-        val context = LocalContext.current
-        // Grouped by what it does, summaries short enough to read in full.
-        PreferenceGroup(title = "Cleanup") {
-            SwitchPreference(
-                prefs.dictate.jevEnabled,
-                icon = Icons.Default.Tune,
-                title = "Jev gate",
-                summary = "Ask Jev first; the LLM only runs if something is still wrong.",
-            )
-            SwitchPreference(
-                prefs.dictate.jevHybrid,
-                icon = Icons.Default.AutoFixHigh,
-                title = "Remove fillers",
-                summary = "Delete um, uh and stutters. No rewriting.",
-                enabledIf = { prefs.dictate.jevEnabled isEqualTo true },
-            )
-            SwitchPreference(
-                prefs.dictate.jevTimes,
-                icon = Icons.Default.AccessTime,
-                title = "Clock times default to PM",
-                summary = "4.30 becomes 16:30. An explicit a.m. or p.m. is kept.",
-                enabledIf = { prefs.dictate.jevEnabled isEqualTo true },
+    // The outcome stays until the screen is left.
+    DisposableEffect(Unit) { onDispose { OpenRouterSignIn.dismiss() } }
+
+    SlimCard {
+        Text(
+            "The smartest fixes run online with your own OpenRouter account. Your text is sent there.",
+            fontSize = 15.sp,
+            lineHeight = 22.sp,
+        )
+        val status = when (val current = signIn) {
+            is SignInState.Waiting -> "Waiting for the browser."
+            SignInState.Finishing -> "Checking…"
+            is SignInState.Failed -> signInProblem(current.reason)
+            is SignInState.Done ->
+                if (current.check == KeyCheck.NoCredit) "Signed in. The account has no credit."
+                else if (current.check == KeyCheck.Ok) "Signed in."
+                else "Signed in. The test request did not get through."
+            SignInState.Idle ->
+                if (savedKey.isEmpty()) null else "Connected. Key saved: ${SlimSetupPlan.maskKey(savedKey)}"
+        }
+        if (status != null) {
+            Text(
+                status,
+                modifier = Modifier.padding(top = 10.dp),
+                fontSize = 15.sp,
+                lineHeight = 22.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (signIn is SignInState.Failed) colors.error else colors.onSurface,
             )
         }
-        PreferenceGroup(title = "Names") {
-            SwitchPreference(
-                prefs.dictate.jevTermRepair,
-                icon = Icons.Default.Spellcheck,
-                title = "Fix misheard names",
-                summary = "Match near-misses against your custom words.",
-                enabledIf = { prefs.dictate.jevEnabled isEqualTo true },
-            )
-            SwitchPreference(
-                prefs.dictate.jevScreenVocab,
-                icon = Icons.Default.Visibility,
-                title = "Use names on screen",
-                summary = "Names you can see help the fix. Matching stays on the phone.",
-                enabledIf = { prefs.dictate.jevEnabled isEqualTo true && prefs.dictate.jevTermRepair isEqualTo true },
-            )
-            SwitchPreference(
-                prefs.dictate.jevLearnWords,
-                icon = Icons.Default.School,
-                title = "Learn from the screen",
-                summary = "A name corrected three times joins your custom words.",
-                enabledIf = { prefs.dictate.jevScreenVocab isEqualTo true },
-            )
-        }
-        PreferenceGroup(title = "Spoken words") {
-            SwitchPreference(
-                prefs.dictate.cancelWordEnabled,
-                icon = Icons.Default.Cancel,
-                title = "Cancel word",
-                summary = "Ending a dictation with it throws the dictation away.",
-            )
-            TextInputPreference(
-                pref = prefs.dictate.cancelWords,
-                icon = Icons.Default.Cancel,
-                title = "Cancel words",
-                placeholder = "cancel, annuller",
-                keyboardType = KeyboardType.Text,
-                enabledIf = { prefs.dictate.cancelWordEnabled isEqualTo true },
-            )
-            SwitchPreference(
-                prefs.dictate.submitWordEnabled,
-                icon = Icons.Default.Send,
-                title = "Submit word",
-                summary = "Ending a dictation with it removes it and presses Enter.",
-            )
-            TextInputPreference(
-                pref = prefs.dictate.submitWord,
-                icon = Icons.Default.Send,
-                title = "Submit words",
-                placeholder = "submit",
-                keyboardType = KeyboardType.Text,
-                enabledIf = { prefs.dictate.submitWordEnabled isEqualTo true },
-            )
-        }
-        PreferenceGroup(title = "Connection") {
-            val signIn by OpenRouterSignIn.state.collectAsState()
-            val accounts by prefs.dictate.providerAccounts.collectAsState()
-            val jevKey by prefs.dictate.jevApiKey.collectAsState()
-            val savedKey = remember(accounts, jevKey) { DictateJev.apiKey(prefs) }
-            Preference(
-                icon = Icons.Default.Login,
-                title = "Sign in with OpenRouter",
-                summary = when (val current = signIn) {
-                    is SignInState.Waiting -> "Waiting for the browser. Tap to cancel."
-                    SignInState.Finishing -> "Checking…"
-                    is SignInState.Failed -> signInProblem(current.reason)
-                    is SignInState.Done ->
-                        if (current.check == KeyCheck.NoCredit) "Signed in. The account has no credit."
-                        else if (current.check == KeyCheck.Ok) "Signed in."
-                        else "Signed in. The test request did not get through."
-                    SignInState.Idle ->
-                        if (savedKey.isEmpty()) "No key to copy."
-                        else "Key saved: ${SlimSetupPlan.maskKey(savedKey)}. Signing in replaces it."
-                },
-                onClick = {
-                    when (signIn) {
-                        is SignInState.Waiting -> OpenRouterSignIn.cancel()
-                        SignInState.Finishing -> Unit
-                        else -> OpenRouterSignIn.start(context)
-                    }
-                },
-            )
-            // The outcome stays until the screen is left.
-            DisposableEffect(Unit) { onDispose { OpenRouterSignIn.dismiss() } }
-            TextInputPreference(
-                pref = prefs.dictate.jevApiKey,
-                icon = Icons.Default.Key,
-                title = "Jev API key (OpenRouter)",
-                placeholder = "sk-or-…",
-                isSecret = true,
-                notSetSummary = "Not set: using the OpenRouter account's key",
+        val waiting = signIn is SignInState.Waiting
+        SlimButton(
+            when {
+                waiting -> "Cancel sign-in"
+                savedKey.isNotEmpty() -> "Sign in again"
+                else -> "Sign in with OpenRouter"
+            },
+            onClick = { if (waiting) OpenRouterSignIn.cancel() else OpenRouterSignIn.start(context) },
+            modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
+            quiet = waiting || savedKey.isNotEmpty(),
+            enabled = signIn != SignInState.Finishing,
+        )
+        TextButton(
+            onClick = {
+                OpenRouterSignIn.cancel()
+                pasting = true
+            },
+            modifier = Modifier.padding(top = 4.dp).align(Alignment.CenterHorizontally),
+        ) { Text(if (savedKey.isEmpty()) "Paste a key instead" else "Change the key") }
+    }
+
+    if (pasting) {
+        // Never saved state: a key does not belong in the instance state.
+        var key by remember { mutableStateOf("") }
+        JetPrefAlertDialog(
+            title = "OpenRouter key",
+            confirmLabel = "Save",
+            onConfirm = {
+                val entered = key.trim()
+                if (entered.isNotEmpty()) scope.launch { saveOpenRouterKey(entered) }
+                pasting = false
+            },
+            neutralLabel = if (savedKey.isEmpty()) null else "Remove key",
+            onNeutral = {
+                scope.launch {
+                    prefs.dictate.jevApiKey.set("")
+                    val updated = prefs.dictate.providerAccounts.get().edit("openrouter") { it.copy(apiKey = "") }
+                    prefs.dictate.providerAccounts.set(updated)
+                }
+                pasting = false
+            },
+            dismissLabel = "Cancel",
+            onDismiss = { pasting = false },
+        ) {
+            TextField(
+                value = key,
+                onValueChange = { key = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                placeholder = { Text("sk-or-…") },
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             )
         }
     }

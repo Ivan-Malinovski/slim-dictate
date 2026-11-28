@@ -189,7 +189,7 @@ fun DictateScreen() = FlorisScreen {
             )
             Preference(
                 icon = Icons.Default.Tune,
-                title = "Jev & spoken words",
+                title = "Smart cleanup",
                 summary = if (jevOn) "Cleanup on · misheard names, clock times, cancel and submit words" else "Cleanup off",
                 onClick = { navController.navigate(Routes.Settings.DictateJev) },
             )

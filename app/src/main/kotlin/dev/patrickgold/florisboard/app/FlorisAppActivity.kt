@@ -25,6 +25,10 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -42,14 +46,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavController
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import dev.patrickgold.florisboard.R
 import dev.patrickgold.florisboard.app.apptheme.FlorisAppTheme
 import dev.patrickgold.florisboard.app.ext.ExtensionImportScreenType
+import dev.patrickgold.florisboard.app.settings.slim.SlimTabBar
+import dev.patrickgold.florisboard.app.settings.slim.openSlimTab
+import dev.patrickgold.florisboard.app.settings.slim.slimTabFor
 import dev.patrickgold.florisboard.app.setup.NotificationPermissionState
 import dev.patrickgold.florisboard.appContext
 import dev.patrickgold.florisboard.cacheManager
@@ -220,21 +229,31 @@ class FlorisAppActivity : ComponentActivity() {
                 dismissLabel = stringRes(R.string.action__cancel),
                 neutralLabel = stringRes(R.string.action__default),
             ) {
+                // Slim Dictate: the bottom tab bar shows on the tab screens, and gives way to the keyboard.
+                // It covers the navigation bar inset itself.
+                val currentEntry by navController.currentBackStackEntryAsState()
+                val currentTab = slimTabFor(currentEntry?.destination)
+                val tabShown = currentTab.takeIf { WindowInsets.ime.getBottom(LocalDensity.current) == 0 }
                 Column(
                     modifier = Modifier
                         //.statusBarsPadding()
-                        .navigationBarsPadding()
+                        .conditional(tabShown == null) { navigationBarsPadding() }
                         .conditional(LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE) {
                             displayCutoutPadding()
                         }
                         .imePadding(),
                 ) {
                     Routes.AppNavHost(
-                        modifier = Modifier.weight(1.0f),
+                        modifier = Modifier
+                            .weight(1.0f)
+                            .conditional(tabShown != null) { consumeWindowInsets(WindowInsets.navigationBars) },
                         navController = navController,
                         startDestination = startDestination,
                     )
                     PreviewKeyboardField(previewFieldController)
+                    if (tabShown != null) {
+                        SlimTabBar(tabShown) { navController.openSlimTab(it) }
+                    }
                 }
                 // Slim Dictate: no "What's new" tour or changelog popup (they promote upstream's paid services).
             }

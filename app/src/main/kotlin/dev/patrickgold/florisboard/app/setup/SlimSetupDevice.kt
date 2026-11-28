@@ -1,5 +1,5 @@
 // Added for Slim Dictate (see README.md).
-// What the setup steps and Home's "Finish setup" card read from, and write to, the phone.
+// What the setup steps and Home's fix card read from, and write to, the phone.
 
 package dev.patrickgold.florisboard.app.setup
 
@@ -107,7 +107,7 @@ suspend fun saveOpenRouterKey(key: String) {
     val dictate = prefs.dictate
     val updated = dictate.providerAccounts.get().edit("openrouter") { it.copy(apiKey = key) }
     dictate.providerAccounts.set(updated)
-    // A key set on the Jev screen would win over this one; the key entered last is the one meant.
+    // A key set on the Smart cleanup screen would win over this one; the key entered last is the one meant.
     dictate.jevApiKey.set("")
     dictate.jevEnabled.set(true)
     // The rewording default asks for an OpenAI key. Without one, rewording uses this key.

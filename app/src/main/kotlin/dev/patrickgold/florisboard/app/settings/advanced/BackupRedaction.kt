@@ -61,7 +61,7 @@ object BackupRedaction {
         "gif__klipy_api_key",
         "dictate__api_key",
         "dictate__rewording_api_key",
-        // Slim Dictate: the separate OpenRouter key on the Jev screen.
+        // Slim Dictate: the separate OpenRouter key on the Smart cleanup screen.
         "dictate__jev_api_key",
         // Not credentials, but they belong to the credential that is leaving. The nudge latch is keyed to
         // a Cloud account, and `DictateCloud.forget()` resets it for exactly this reason — the next account

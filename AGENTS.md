@@ -49,13 +49,13 @@ it keeps rising across upstream merges. Release tags are `v<name>`.
   "stalled"). Decisions without Android are in `SlimSetupPlan` (unit tested). A model picked in the setup takes over
   when its download ends (`SlimModelChoice`, called from `LocalModelDownloads`). The API key field is never saved
   state and never logged. Pasted and signed-in keys are both stored by `saveOpenRouterKey`.
-- `dictate/openrouter/`: "Sign in with OpenRouter" (OAuth PKCE), used by the setup's cleanup page and the Jev screen.
+- `dictate/openrouter/`: "Sign in with OpenRouter" (OAuth PKCE), used by the setup's cleanup page and the Smart cleanup screen.
   `OpenRouterOAuth` has no Android in it (unit tested, with real loopback sockets). The callback is
   `http://localhost:<port>/callback` (port 48571, or a free one), listening on both loopback addresses only while a
   sign-in waits. A code counts only with the `state` of that sign-in. `OpenRouterSignIn` holds the one running
   sign-in outside any screen. The browser opens as a custom tab (an intent extra, no library) from the activity, so
   that bringing `FlorisAppActivity` forward closes it. Never log the address, the code, the verifier or the key.
-- `HomeScreen`: the "Finish setup" card (`SlimSetupCard`) lists what is missing and opens that one step. The service
+- `HomeScreen`: a fix card lists what is missing and opens that one setup step. The service
   is labelled with the app name and described by `slim__accessibility_*` strings (untranslated, so upstream's
   floating-button wording does not show in other languages).
 - Nothing paid or promotional: Dictate Cloud is left out of `ProviderListing.offered` (use that, not
@@ -97,8 +97,22 @@ and settles it at a pause. Only the finished, processed text goes into the field
 package wins. The tone is appended to the last auto-apply prompt (or makes its own request if none runs); the layout
 is deterministic. The single-call multimodal path gets the layout, not the tone.
 
-**Settings UI**: `settings/dictate/DictateModernUi.kt` and the Home, Dictate, Replacements, Custom words, Styles,
-Jev and History screens. Titles are literals, not string resources.
+**App screens**: four tabs, Home, Dictionary, Tone and Settings (`settings/slim/`). The tab bar and its routes are
+`SlimTab` in `SlimUi.kt`, which also holds the shared page, card, row and button pieces; use `SlimPage` for a new
+screen. Colours and the Figtree font are in `apptheme/SlimTheme.kt`. Decisions without Android are in
+`SlimScreenPlan` (unit tested).
+- Home (`settings/HomeScreen.kt`): status, add a word or shortcut, copy the last dictation, history, time saved. It
+  shows no history list on purpose.
+- Dictionary (`SlimDictionaryScreen`): custom words and shortcuts (custom mappings). The on-phone speech models take
+  no word list, so there words only work through the online name fixing; the screen says so
+  (`SlimScreenPlan.customWordsUsed`).
+- Tone (`DictateStylesScreen`): ready-made tones (`ToneChoice`) per style. A tone needs a rewording account; the
+  screen says so when there is none. A tone the user wrote is never overwritten without asking.
+- Settings (`SlimSettingsScreen`, with `SlimAdvancedScreen`): the Languages row shows only when the speech engine
+  reads it (`SlimScreenPlan.languageMatters`), the Punctuation row only for online engines.
+- Smart cleanup (`DictateJevScreen`): the Jev switches, the cancel and send words, and the OpenRouter account.
+- Screens further down are still upstream's and only take the theme. `settings/dictate/DictateModernUi.kt` holds their
+  shared pieces. Titles are literals, not string resources.
 
 ## Logs
 
@@ -118,6 +132,6 @@ Jev and History screens. Titles are literals, not string resources.
 
 Upstream tests that read the deleted keyboard assets are excluded in `app/build.gradle.kts`.
 
-`app/src/test/.../dictate/jev/JevPortTest.kt`, `dictate/styles/AppStylesTest.kt`, `app/setup/SlimSetupPlanTest.kt`
-and `dictate/openrouter/OpenRouterOAuthTest.kt`. `JevLiveTest` calls the real
+`app/src/test/.../dictate/jev/JevPortTest.kt`, `dictate/styles/AppStylesTest.kt`, `app/setup/SlimSetupPlanTest.kt`,
+`app/settings/slim/SlimScreenPlanTest.kt` and `dictate/openrouter/OpenRouterOAuthTest.kt`. `JevLiveTest` calls the real
 API with made-up sentences and runs only when `JEV_KEY` is set. Run them after changes to `dictate/jev/`.

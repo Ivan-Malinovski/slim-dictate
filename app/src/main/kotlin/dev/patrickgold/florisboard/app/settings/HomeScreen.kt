@@ -18,57 +18,30 @@
 
 package dev.patrickgold.florisboard.app.settings
 
-import androidx.compose.foundation.clickable
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.text.format.DateUtils
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Checklist
-import androidx.compose.material.icons.filled.Adjust
-import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.SwapHoriz
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.ui.text.style.TextOverflow
-import dev.patrickgold.florisboard.app.settings.dictate.BannerTone
-import dev.patrickgold.florisboard.app.settings.dictate.IconDisc
-import dev.patrickgold.florisboard.app.settings.dictate.QuickTile
-import dev.patrickgold.florisboard.app.settings.dictate.SectionLabel
-import dev.patrickgold.florisboard.app.settings.dictate.StatusBanner
-import dev.patrickgold.florisboard.app.settings.dictate.TileRow
-import dev.patrickgold.florisboard.app.settings.dictate.wordCount
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.outlined.Assignment
-import androidx.compose.material.icons.automirrored.outlined.HelpOutline
-import androidx.compose.material.icons.filled.Extension
-import androidx.compose.material.icons.filled.Gesture
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.SentimentSatisfiedAlt
-import androidx.compose.material.icons.filled.SmartButton
-import androidx.compose.material.icons.filled.Spellcheck
-import androidx.compose.material.icons.outlined.Build
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Keyboard
-import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.Translate
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -77,342 +50,342 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.patrickgold.florisboard.R
+import dev.patrickgold.florisboard.app.FlorisPreferenceStore
 import dev.patrickgold.florisboard.app.LocalNavController
 import dev.patrickgold.florisboard.app.PreferenceRecovery
 import dev.patrickgold.florisboard.app.Routes
+import dev.patrickgold.florisboard.app.settings.slim.LastDictation
+import dev.patrickgold.florisboard.app.settings.slim.SlimButton
+import dev.patrickgold.florisboard.app.settings.slim.SlimCard
+import dev.patrickgold.florisboard.app.settings.slim.SlimChevron
+import dev.patrickgold.florisboard.app.settings.slim.SlimGroup
+import dev.patrickgold.florisboard.app.settings.slim.SlimPage
+import dev.patrickgold.florisboard.app.settings.slim.SlimRow
+import dev.patrickgold.florisboard.app.settings.slim.SlimScreenPlan
+import dev.patrickgold.florisboard.app.settings.slim.SlimTab
+import dev.patrickgold.florisboard.app.settings.slim.openSlimTab
 import dev.patrickgold.florisboard.app.setup.ServiceStatus
 import dev.patrickgold.florisboard.app.setup.SlimMissing
-import dev.patrickgold.florisboard.app.setup.SlimSetupCard
+import dev.patrickgold.florisboard.app.setup.SlimStatus
 import dev.patrickgold.florisboard.app.setup.rememberSlimStatus
+import dev.patrickgold.florisboard.app.setup.slimMissingText
+import dev.patrickgold.florisboard.dictate.data.history.DictateHistoryEntry
+import dev.patrickgold.florisboard.dictate.data.history.DictateHistoryStore
 import dev.patrickgold.florisboard.dictate.data.stats.DictateStats
-import dev.patrickgold.florisboard.lib.compose.FlorisScreen
-import dev.patrickgold.florisboard.lib.util.InputMethodUtils
-import dev.patrickgold.florisboard.lib.util.launchUrl
+import dev.patrickgold.florisboard.dictate.provider.LocalModelDownloads
 import dev.patrickgold.jetpref.datastore.model.collectAsState
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material.icons.filled.AudioFile
-import androidx.compose.material3.IconButton
-import dev.patrickgold.florisboard.dictate.importer.TranscribeShareActivity
-import dev.patrickgold.jetpref.datastore.ui.Preference
 import dev.patrickgold.jetpref.material.ui.JetPrefAlertDialog
-import kotlinx.coroutines.launch
+import java.text.DateFormat
 import java.text.NumberFormat
+import java.util.Date
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import org.florisboard.lib.android.showLongToast
-import org.florisboard.lib.compose.FlorisErrorCard
-import org.florisboard.lib.compose.FlorisIconButton
-import org.florisboard.lib.compose.FlorisWarningCard
 import org.florisboard.lib.compose.stringRes
 
+/**
+ * Slim Dictate's start page: what still needs fixing, teaching it a word or a shortcut, getting the last
+ * dictation back, and the time saved. Everything else is behind the tabs.
+ */
 @Composable
-fun HomeScreen() = FlorisScreen {
-    title = "Slim Dictate"
-    navigationIconVisible = false
-    previewFieldVisible = false
-
+fun HomeScreen() = SlimPage {
+    val prefs by FlorisPreferenceStore
     val navController = LocalNavController.current
-    val context = LocalContext.current
+    val status = rememberSlimStatus()
+    val pillOn by prefs.dictate.floatingButtonEnabled.collectAsState()
+    val snoozeUntil by prefs.dictate.floatingButtonSnoozeUntil.collectAsState()
+    val snoozed = pillOn && snoozeUntil > System.currentTimeMillis()
 
-    content {
-        val isCollapsed by prefs.internal.homeIsBetaToolboxCollapsed.collectAsState()
-
-        // Slim Dictate: what dictation still needs (model, microphone, accessibility service) comes first. It
-        // also covers a cloud provider that is active without a key, which fails every dictation.
-        val setup = rememberSlimStatus()
-        SlimSetupCard(setup)
-
-        // Local addition: the time saved and the number of dictations come next.
-        // Passive dictation-stats summary (issue #142): appears once the user has dictated, taps through
-        // to the full statistics screen. No interruption — just a glanceable "time saved".
-        val statDictations by prefs.dictate.statsDictations.collectAsState()
-        val statWords by prefs.dictate.statsWords.collectAsState()
-        val statSpoken by prefs.dictate.statsSpokenSeconds.collectAsState()
-        if (statDictations > 0L) {
-            val saved = DictateStats.savedSeconds(statWords, statSpoken)
-            Card(
-                modifier = Modifier
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
-                    .fillMaxWidth()
-                    .clickable { navController.navigate(Routes.Settings.DictateStats) },
-                shape = RoundedCornerShape(28.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                ),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Icon(Icons.Default.Schedule, contentDescription = null, modifier = Modifier.size(24.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        // Small "saved" label so it's clear the figure is time saved, not usage time.
-                        Text(
-                            stringRes(R.string.dictate__stats_time_saved),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.75f),
-                        )
-                        // Emphasized time + count on one line.
-                        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                homeDuration(saved.toLong()),
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Text(
-                                "· ${NumberFormat.getIntegerInstance().format(statDictations)} ${stringRes(R.string.dictate__stats_dictations)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.padding(bottom = 2.dp),
-                            )
-                        }
-                    }
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
-                }
-            }
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            "Slim Dictate",
+            modifier = Modifier.semantics { heading() },
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Bold,
+        )
+        val running = status.service == ServiceStatus.Running
+        if (!pillOn || (running && !snoozed)) {
+            ButtonStateChip(on = pillOn) { navController.navigate(Routes.Settings.DictateFloatingButton) }
         }
+    }
 
+    // Settings that could not be read at start were kept instead of written over (#383). This is the way back
+    // to them, offered until they are restored or discarded.
+    SettingsRecoveryCard()
+    SetupCard(status)
 
-        // Hidden by dragging the pill to the bottom of the screen: say so, and offer the way back.
-        val pillOn by prefs.dictate.floatingButtonEnabled.collectAsState()
-        val snoozeUntil by prefs.dictate.floatingButtonSnoozeUntil.collectAsState()
-        val homeScope = rememberCoroutineScope()
-        if (pillOn && snoozeUntil > System.currentTimeMillis()) {
-            StatusBanner(
-                icon = Icons.Default.VisibilityOff,
-                tone = BannerTone.Notice,
-                text = "The pill is hidden until " +
-                    java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(snoozeUntil)) +
-                    ". Tap to show it now.",
-                onClick = { homeScope.launch { prefs.dictate.floatingButtonSnoozeUntil.set(0L) } },
+    // Hidden by dragging the button to the bottom of the screen: say so, and offer the way back.
+    if (snoozed) {
+        val scope = rememberCoroutineScope()
+        SlimCard(modifier = Modifier.padding(top = 20.dp), soft = true) {
+            Text(
+                "The button is hidden until ${DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(snoozeUntil))}",
+                fontSize = 18.sp,
+                lineHeight = 24.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            SlimButton(
+                "Show it now",
+                onClick = { scope.launch { prefs.dictate.floatingButtonSnoozeUntil.set(0L) } },
+                modifier = Modifier.padding(top = 14.dp),
             )
         }
-        // Settings that could not be read at start were kept instead of written over (#383). This is the
-        // way back to them, offered until they are restored or discarded.
-        val settingsUnreadable by PreferenceRecovery.pending.collectAsState()
-        var showRecoveryDialog by remember { mutableStateOf(false) }
-        val recoveryScope = rememberCoroutineScope()
-        if (settingsUnreadable) {
-            StatusBanner(
-                icon = Icons.Default.ErrorOutline,
-                tone = BannerTone.Problem,
-                text = stringRes(R.string.dictate__settings_unreadable_card),
-                onClick = { showRecoveryDialog = true },
-            )
-        }
-        if (showRecoveryDialog) {
-            JetPrefAlertDialog(
-                title = stringRes(R.string.dictate__settings_unreadable_title),
-                confirmLabel = stringRes(R.string.action__restore),
-                onConfirm = {
-                    showRecoveryDialog = false
-                    recoveryScope.launch {
-                        PreferenceRecovery.restore(context).onFailure {
-                            context.showLongToast(R.string.dictate__settings_restore_failed)
-                        }
-                    }
-                },
-                // Delete, not Discard: several translations of Discard read the same as Cancel beside it.
-                neutralLabel = stringRes(R.string.action__delete),
-                onNeutral = {
-                    showRecoveryDialog = false
-                    PreferenceRecovery.discard(context)
-                },
-                dismissLabel = stringRes(R.string.action__cancel),
-                onDismiss = { showRecoveryDialog = false },
-            ) {
-                Text(stringRes(R.string.dictate__settings_unreadable_message))
-            }
-        }
+    }
 
-        // --- Local addition: the things used most, one tap from the start screen ---------------------------
-        val mappings by prefs.dictate.customMappings.collectAsState()
-        val customWordsRaw by prefs.dictate.customWords.collectAsState()
-        val jevOn by prefs.dictate.jevEnabled.collectAsState()
-        val rules = mappings.items
-        val colors = MaterialTheme.colorScheme
-        Card(
-            modifier = Modifier
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-                .fillMaxWidth()
-                .clickable { navController.navigate(Routes.Settings.DictateMappings) },
-            shape = RoundedCornerShape(28.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = colors.primaryContainer,
-                contentColor = colors.onPrimaryContainer,
-            ),
+    SlimCard(modifier = Modifier.padding(top = 24.dp)) {
+        Text(
+            "Got a word wrong?",
+            modifier = Modifier.semantics { heading() },
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold,
+        )
+        Text(
+            "Teach it once, so it gets it right next time.",
+            modifier = Modifier.padding(top = 6.dp),
+            fontSize = 15.sp,
+            lineHeight = 22.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Row(
-                modifier = Modifier.padding(start = 20.dp, end = 12.dp, top = 18.dp, bottom = 18.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                IconDisc(Icons.Default.SwapHoriz, container = colors.primary, content = colors.onPrimary, size = 48)
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Word replacements", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(
-                        if (rules.isEmpty()) "Fix words the speech model keeps getting wrong"
-                        else "${rules.size} ${if (rules.size == 1) "rule" else "rules"}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.onPrimaryContainer.copy(alpha = 0.8f),
-                    )
-                    if (rules.isNotEmpty()) {
-                        Text(
-                            rules.takeLast(2).reversed().joinToString("   ·   ") { "${it.from} \u2192 ${it.to.ifBlank { "\u2205" }}" },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.onPrimaryContainer.copy(alpha = 0.65f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-                FilledIconButton(onClick = { navController.navigate(Routes.Settings.DictateMappings) }) {
-                    Icon(Icons.Default.Add, contentDescription = "Add a replacement")
-                }
-            }
+            SlimButton(
+                "Add a word",
+                onClick = {
+                    navController.openSlimTab(SlimTab.Dictionary, Routes.Settings.SlimDictionary(tab = 0, add = true))
+                },
+                modifier = Modifier.weight(1f),
+            )
+            SlimButton(
+                "Add a shortcut",
+                onClick = {
+                    navController.openSlimTab(SlimTab.Dictionary, Routes.Settings.SlimDictionary(tab = 1, add = true))
+                },
+                modifier = Modifier.weight(1f),
+                quiet = true,
+            )
         }
-        TileRow(
-            first = {
-                QuickTile(
-                    icon = Icons.Default.Spellcheck,
-                    title = "Custom words",
-                    summary = wordCount(customWordsRaw).let { if (it == 0) "Names to spell right" else "$it ${if (it == 1) "word" else "words"}" },
-                    onClick = { navController.navigate(Routes.Settings.DictateCustomWords) },
-                    modifier = it,
-                )
-            },
-            second = {
-                QuickTile(
-                    icon = Icons.Default.Tune,
-                    title = "Jev & spoken words",
-                    summary = if (jevOn) "Cleanup on" else "Cleanup off",
-                    onClick = { navController.navigate(Routes.Settings.DictateJev) },
-                    modifier = it,
-                )
-            },
-        )
-        TileRow(
-            first = {
-                QuickTile(
-                    icon = if (pillOn && SlimMissing.Service in setup.missing) Icons.Default.ErrorOutline
-                    else Icons.Default.Adjust,
-                    title = "Floating pill",
-                    // The pill needs both its own switch and the accessibility service.
-                    summary = when {
-                        !pillOn -> "Off"
-                        setup.service == ServiceStatus.Off -> "Needs accessibility"
-                        setup.service == ServiceStatus.Stalled -> "Not running"
-                        snoozeUntil > System.currentTimeMillis() -> "Hidden for now"
-                        else -> "On"
-                    },
-                    onClick = { navController.navigate(Routes.Settings.DictateFloatingButton) },
-                    modifier = it,
-                )
-            },
-            second = {
-                QuickTile(
-                    icon = Icons.Default.History,
-                    title = "History",
-                    summary = "Past dictations",
-                    onClick = { navController.navigate(Routes.Settings.DictateHistory) },
-                    modifier = it,
-                )
-            },
-        )
-        Spacer(Modifier.height(8.dp))
+    }
 
-        // Milestone celebrations are shown on the keyboard (Smartbar nudge), consistent with rate/donate
-        // (issue #142) — see DictateController.showMilestoneNudge. Not surfaced here.
+    SlimGroup(modifier = Modifier.padding(top = 12.dp)) {
+        CopyLastRow()
+        SlimRow(
+            "History",
+            onClick = { navController.navigate(Routes.Settings.DictateHistory) },
+            icon = Icons.Outlined.History,
+        )
+    }
 
-        /*Card(modifier = Modifier.padding(8.dp)) {
-            Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "Welcome to the 0.4 alpha series!",
-                        style = MaterialTheme.typography.subtitle1,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Spacer(modifier = Modifier.weight(1.0f))
-                    IconButton(onClick = { this@content.prefs.internal.homeIsBetaToolboxCollapsed.set(!isCollapsed) }) {
-                        Icon(
-                            painter = painterResource(if (isCollapsed) {
-                                R.drawable.ic_keyboard_arrow_down
-                            } else {
-                                R.drawable.ic_keyboard_arrow_up
-                            }),
-                            contentDescription = null,
-                        )
-                    }
-                }
-                if (!isCollapsed) {
-                    Text("0.4 will be quite a big release and finally work on adding support for word suggestion and inline autocorrect within the keyboard UI, at first for Latin-based languages. Additionally general improvements and bug fixes will also be made.\n")
-                    Text("Currently the alpha releases are preparations for the suggestions implementation and general improvements and bug fixes.\n")
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Text("Note that this release does not contain support for word suggestions (will show the current word plus numbers as a placeholder).", color = Color.Red)
-                    Text("Please DO NOT file an issue for this. It is already more than known and a major goal for implementation in 0.4.0. Thank you!\n")
-                    Spacer(modifier = Modifier.height(16.dp))
-                }
-            }
-        }*/
-        // "Transcribe a file" (issue #301) reachable in one tap from the top, without going through
-        // the Dictate screen first. The labelled row stays there as well: this icon is what the
-        // settings search cannot find and what nobody discovers who does not already know about it.
-        val dictateContext = LocalContext.current
-        val transcribePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            if (uri != null) {
-                dictateContext.startActivity(TranscribeShareActivity.intentFor(dictateContext, uri))
-            }
+    StatsCard()
+}
+
+/** Whether the floating button is switched on; a tap opens its settings. */
+@Composable
+private fun ButtonStateChip(on: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = if (on) colors.primaryContainer else colors.surfaceContainer,
+        contentColor = if (on) colors.onPrimaryContainer else colors.onSurfaceVariant,
+    ) {
+        Row(
+            modifier = Modifier.heightIn(min = 44.dp).padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(
+                Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(if (on) colors.onPrimaryContainer else colors.outline),
+            )
+            Text(if (on) "Button is on" else "Button is off", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         }
-        SectionLabel("All settings")
-        Preference(
-            icon = Icons.Default.Checklist,
-            title = "Setup guide",
-            onClick = { navController.navigate(Routes.Setup.Slim(step = 0)) },
-        )
-        Preference(
-            icon = Icons.Default.Mic,
-            title = stringRes(R.string.dictate__title),
-            onClick = { navController.navigate(Routes.Settings.Dictate) },
-            trailing = {
-                IconButton(onClick = { transcribePicker.launch(TranscribeShareActivity.MIME_TYPES) }) {
-                    Icon(
-                        imageVector = Icons.Default.AudioFile,
-                        contentDescription = stringRes(R.string.dictate__import_menu),
-                    )
-                }
-            },
-        )
-        Preference(
-            icon = Icons.Outlined.Build,
-            title = stringRes(R.string.settings__other__title),
-            onClick = { navController.navigate(Routes.Settings.Other) },
-        )
-        // Slim Dictate: help is this fork's README (upstream's wiki describes features that are not here).
-        Preference(
-            icon = Icons.AutoMirrored.Outlined.HelpOutline,
-            title = stringRes(R.string.settings__help__title),
-            onClick = { context.launchUrl(R.string.dictate__wiki_url) },
-        )
-        Preference(
-            icon = Icons.Outlined.Info,
-            title = stringRes(R.string.about__title),
-            onClick = { navController.navigate(Routes.Settings.About) },
-        )
     }
 }
 
-/** Compact duration for the home stats card / milestone text: `3h`, `3h 12m`, `12m`, `45s`. */
-private fun homeDuration(totalSeconds: Long): String {
-    val s = totalSeconds.coerceAtLeast(0L)
-    val h = s / 3600
-    val m = (s % 3600) / 60
-    return when {
-        h > 0 -> if (m > 0) "${h}h ${m}m" else "${h}h"
-        m > 0 -> "${m}m"
-        else -> "${s}s"
+/** What dictation still needs, each with the one setup step that repairs it. Gone when nothing is left. */
+@Composable
+private fun SetupCard(status: SlimStatus) {
+    val missing = status.missing
+    if (missing.isEmpty()) return
+    val navController = LocalNavController.current
+    val downloads by LocalModelDownloads.state.collectAsState()
+    val percent = downloads.values.firstOrNull { it.error == null }?.percent
+
+    SlimCard(modifier = Modifier.padding(top = 20.dp), soft = true) {
+        Text(
+            if (missing.size == 1) "One thing to finish" else "${missing.size} things to finish",
+            modifier = Modifier.semantics { heading() },
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold,
+        )
+        missing.forEach { item ->
+            Column(modifier = Modifier.padding(top = 12.dp)) {
+                Text(slimMissingText(item, status.service, percent), fontSize = 15.sp, lineHeight = 22.sp)
+                SlimButton(
+                    when (item) {
+                        SlimMissing.Model -> if (percent != null) "See download" else "Choose a model"
+                        SlimMissing.Microphone -> "Allow microphone"
+                        SlimMissing.Service -> "Turn it on"
+                    },
+                    onClick = { navController.navigate(Routes.Setup.Slim(step = item.step.ordinal, single = true)) },
+                    modifier = Modifier.padding(top = 10.dp),
+                )
+            }
+        }
+    }
+}
+
+/** Copies the newest dictation. The text itself is never shown here. */
+@Composable
+private fun CopyLastRow() {
+    val prefs by FlorisPreferenceStore
+    val context = LocalContext.current
+    val historyEnabled by prefs.dictate.historyEnabled.collectAsState()
+    val rememberEnabled by prefs.dictate.rememberLastDictation.collectAsState()
+    val remembered by prefs.dictate.lastDictation.collectAsState()
+    val history by remember(historyEnabled) {
+        if (historyEnabled) DictateHistoryStore.flow(context) else flowOf(emptyList<DictateHistoryEntry>())
+    }.collectAsState(initial = emptyList())
+    val last = SlimScreenPlan.lastDictation(historyEnabled, history, rememberEnabled, remembered) ?: return
+
+    var copied by remember { mutableStateOf(false) }
+    LaunchedEffect(copied) {
+        if (copied) {
+            delay(2_000)
+            copied = false
+        }
+    }
+    SlimRow(
+        if (copied) "Copied" else "Copy last dictation",
+        onClick = {
+            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            copied = runCatching {
+                clipboard.setPrimaryClip(ClipData.newPlainText("Dictate", last.text))
+            }.isSuccess
+        },
+        icon = if (copied) Icons.Default.Check else Icons.Outlined.ContentCopy,
+        summary = spokenAt(last),
+        chevron = false,
+    )
+}
+
+private fun spokenAt(last: LastDictation): String? {
+    val at = last.createdAt ?: return null
+    return if (DateUtils.isToday(at)) {
+        "Spoken at ${DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(at))}"
+    } else {
+        "Spoken on ${DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(at))}"
+    }
+}
+
+/** The time saved so far, once there is something to count. Opens the full statistics. */
+@Composable
+private fun StatsCard() {
+    val prefs by FlorisPreferenceStore
+    val navController = LocalNavController.current
+    val dictations by prefs.dictate.statsDictations.collectAsState()
+    val words by prefs.dictate.statsWords.collectAsState()
+    val spoken by prefs.dictate.statsSpokenSeconds.collectAsState()
+    if (dictations <= 0L) return
+    val saved = SlimScreenPlan.savedTime(DictateStats.savedSeconds(words, spoken).toLong())
+    val colors = MaterialTheme.colorScheme
+
+    Surface(
+        onClick = { navController.navigate(Routes.Settings.DictateStats) },
+        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+        shape = RoundedCornerShape(22.dp),
+        color = colors.surfaceContainer,
+    ) {
+        Row(
+            modifier = Modifier.padding(18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text(
+                NumberFormat.getNumberInstance().format(saved.amount),
+                fontSize = 40.sp,
+                lineHeight = 44.sp,
+                letterSpacing = (-1).sp,
+                fontWeight = FontWeight.ExtraBold,
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(saved.unit, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "${NumberFormat.getIntegerInstance().format(dictations)} " +
+                        "${if (dictations == 1L) "dictation" else "dictations"} so far",
+                    modifier = Modifier.padding(top = 2.dp),
+                    fontSize = 14.sp,
+                    color = colors.onSurfaceVariant,
+                )
+            }
+            SlimChevron()
+        }
+    }
+}
+
+@Composable
+private fun SettingsRecoveryCard() {
+    val context = LocalContext.current
+    val settingsUnreadable by PreferenceRecovery.pending.collectAsState()
+    var showDialog by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val colors = MaterialTheme.colorScheme
+
+    if (settingsUnreadable) {
+        Surface(
+            onClick = { showDialog = true },
+            modifier = Modifier.fillMaxWidth().padding(top = 20.dp),
+            shape = RoundedCornerShape(28.dp),
+            color = colors.errorContainer,
+            contentColor = colors.onErrorContainer,
+        ) {
+            Text(
+                stringRes(R.string.dictate__settings_unreadable_card),
+                modifier = Modifier.padding(22.dp),
+                fontSize = 15.sp,
+                lineHeight = 22.sp,
+            )
+        }
+    }
+    if (showDialog) {
+        JetPrefAlertDialog(
+            title = stringRes(R.string.dictate__settings_unreadable_title),
+            confirmLabel = stringRes(R.string.action__restore),
+            onConfirm = {
+                showDialog = false
+                scope.launch {
+                    PreferenceRecovery.restore(context).onFailure {
+                        context.showLongToast(R.string.dictate__settings_restore_failed)
+                    }
+                }
+            },
+            // Delete, not Discard: several translations of Discard read the same as Cancel beside it.
+            neutralLabel = stringRes(R.string.action__delete),
+            onNeutral = {
+                showDialog = false
+                PreferenceRecovery.discard(context)
+            },
+            dismissLabel = stringRes(R.string.action__cancel),
+            onDismiss = { showDialog = false },
+        ) {
+            Text(stringRes(R.string.dictate__settings_unreadable_message))
+        }
     }
 }

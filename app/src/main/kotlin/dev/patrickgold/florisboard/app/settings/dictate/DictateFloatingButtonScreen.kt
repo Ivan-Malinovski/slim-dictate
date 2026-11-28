@@ -52,6 +52,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -118,6 +119,12 @@ fun DictateFloatingButtonScreen() = FlorisScreen {
         val appScope by prefs.dictate.floatingButtonAppScope.collectAsState()
         val apps by prefs.dictate.floatingButtonApps.collectAsState()
         val appCount = apps.packages.size
+        // Local change: switching the pill on also ends a snooze, or the switch reads "on" with no pill anywhere.
+        var wasEnabled by remember { mutableStateOf(enabled) }
+        LaunchedEffect(enabled) {
+            if (enabled && !wasEnabled) prefs.dictate.floatingButtonSnoozeUntil.set(0L)
+            wasEnabled = enabled
+        }
 
         var serviceEnabled by remember { mutableStateOf(isOverlayServiceEnabled(context)) }
         var micGranted by remember { mutableStateOf(isMicGranted(context)) }

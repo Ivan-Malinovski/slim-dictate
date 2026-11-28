@@ -494,7 +494,10 @@ internal fun AccessibilityPage(nav: SlimNav) {
     LaunchedEffect(running) {
         if (!running) return@LaunchedEffect
         val firstTime = nav.claimPillOffer()
-        if (openedSettings || (nav.firstRun && firstTime)) prefs.dictate.floatingButtonEnabled.set(true)
+        if (openedSettings || (nav.firstRun && firstTime)) {
+            prefs.dictate.floatingButtonSnoozeUntil.set(0L)
+            prefs.dictate.floatingButtonEnabled.set(true)
+        }
     }
 
     fun openSettings() {
@@ -519,7 +522,11 @@ internal fun AccessibilityPage(nav: SlimNav) {
         if (running) {
             CheckRow("Accessibility is on and running.")
             SwitchRow("Show the floating pill", "A button that appears when you type.", pillOn) {
-                scope.launch { prefs.dictate.floatingButtonEnabled.set(it) }
+                scope.launch {
+                    // Asking for the pill also ends a snooze.
+                    if (it) prefs.dictate.floatingButtonSnoozeUntil.set(0L)
+                    prefs.dictate.floatingButtonEnabled.set(it)
+                }
             }
         }
         PointRow(Icons.Default.TouchApp, "A floating pill appears in text fields. Tap it and speak.")
@@ -942,7 +949,11 @@ internal fun TryPage(nav: SlimNav) {
         }
         if (status.service == ServiceStatus.Running && !pillOn) {
             SwitchRow("Show the floating pill", "It is off now.", false) {
-                scope.launch { prefs.dictate.floatingButtonEnabled.set(it) }
+                scope.launch {
+                    // Asking for the pill also ends a snooze.
+                    if (it) prefs.dictate.floatingButtonSnoozeUntil.set(0L)
+                    prefs.dictate.floatingButtonEnabled.set(it)
+                }
             }
         }
         OutlinedTextField(

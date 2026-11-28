@@ -1,6 +1,7 @@
 # Slim Dictate
 
-Slim Dictate is an Android app for dictation. You speak, and the app puts the text into other apps.
+Slim Dictate is an Android app for dictation. You speak, and the app puts the text into other apps. It is intended
+as an alternative to Wispr Flow.
 
 Slim Dictate is an unofficial fork of [Dictate Keyboard](https://github.com/DevEmperor/DictateKeyboard) by
 [DevEmperor](https://github.com/DevEmperor). It is a smaller version: it keeps the dictation functions and removes
@@ -60,6 +61,18 @@ You need Android 8.0 or later on an `arm64` device.
 
 The app ID is `slimdictate.malinov.ski`. You can have Slim Dictate and Dictate Keyboard on the same device. Use only
 one floating pill at a time.
+
+## Recommended speech models
+
+For on-device transcription, we recommend these two models. Both know 25 European languages, add punctuation and show
+[live text](#default-settings). Your audio stays on the phone.
+
+| Model | Download | Notes |
+|---|---|---|
+| [Fluid Speech Pro](https://huggingface.co/FluidVoice-Labs/fluid-speech-pro) by FluidVoice | Approximately 730 MB | Fewer errors than Parakeet Ultra in a test by Dictate Keyboard, but a little slower |
+| [Parakeet Ultra](https://huggingface.co/moondream/parakeet-ultra) by moondream | Approximately 670 MB | A little faster and smaller |
+
+To download a model, open **AI providers**.
 
 ## Accessibility service
 

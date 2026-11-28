@@ -44,7 +44,7 @@ Dictate Keyboard.
 - Text insertion and a voice card for [Microsoft SwiftKey](#microsoft-swiftkey)
 - A floating pill that can fade, and that you can drag to the bottom edge to hide it for some time
 - A guided setup
-- New settings screens
+- New app screens, with a wide layout for unfolded foldables
 
 ## Install
 

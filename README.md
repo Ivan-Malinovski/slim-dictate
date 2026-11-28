@@ -1,11 +1,11 @@
 # Slim Dictate
 
-Slim Dictate is an Android app for dictation. You speak, and the app puts the text into other apps. It is intended
-as an alternative to Wispr Flow.
+Slim Dictate is an Android app for dictation. You speak, and the app puts the text into other apps. It is intendedas an alternative to Wispr Flow.
+
+AI disclaimer: All my changes are entirely AI slop made with Sonnet 5.5. I did not read a single line of code, but I have used Slim Dictate for weeks, and it's been working great. If you're not into vibe coded apps, Slim Dictate isn't for you. 
 
 Slim Dictate is an unofficial fork of [Dictate Keyboard](https://github.com/DevEmperor/DictateKeyboard) by
-[DevEmperor](https://github.com/DevEmperor). It is a smaller version: it keeps the dictation functions and removes
-the keyboard. It also adds some improvements, for example to the text cleanup.
+[DevEmperor](https://github.com/DevEmperor). It is a smaller version: it keeps the dictation functions and removes the keyboard. It also adds some improvements, for example to the text cleanup.
 
 If you want a keyboard or a Wear OS app, use Dictate Keyboard. Report problems with Slim Dictate
 [in this repository](https://github.com/Ivan-Malinovski/slim-dictate/issues), not to the Dictate Keyboard project.

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for Slim Dictate (see README.md). -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
-    <string name="app_name">Dictate</string>
+    <string name="app_name">Slim Dictate</string>
     <string name="key__phone_pause" comment="Label for the Pause key in the telephone keyboard layout">Apturēt</string>
     <string name="key__phone_wait" comment="Label for the Wait key in the telephone keyboard layout">Uzgaidīt</string>
     <string name="key_popup__threedots_alt" comment="Content description for the three-dots icon in a key popup">Trīspunkte. Ja redzama, norāda, ka vairāk rakstzīmju var tikt izmantotas, ja nospiež ilgāk.</string>
@@ -1195,9 +1196,6 @@
     <string name="unit__percent__symbol">{v}%</string>
     <string name="unit__display_pixel__symbol">{v} dp</string>
     <string name="unit__display_pixel_per_seconds__symbol">{v} dp/s</string>
-    <string name="dictate__accessibility_service_label">Dictate peldošā poga</string>
-    <string name="dictate__accessibility_service_summary">Rādīt peldošu pogu, lai diktētu jebkurā teksta laukā.</string>
-    <string name="dictate__accessibility_service_description">Dictate izmanto šo pakalpojumu peldošajai diktēšanas pogai. Kad tas ir iespējots, tas nosaka, kad teksta lauks ir fokusēts jebkurā lietotnē — lai poga varētu parādīties — un ievieto jūsu transkribēto runu šajā laukā. Dictate nolasa tikai fokusēto lauku, lai novietotu tekstu pie kursora; tas nevāc, neuzglabā un nekopīgo citu ekrāna saturu.</string>
     <string name="dictate__overlay_notification_channel">Peldošā diktēšanas poga</string>
     <string name="dictate__overlay_notification_recording">Notiek ierakstīšana — pieskarieties peldošajai pogai, lai transkribētu</string>
     <string name="dictate__overlay_notification_working">Notiek transkribēšana…</string>

@@ -8,6 +8,8 @@
  *     http://www.apache.org/licenses/LICENSE-2.0
  */
 
+// Modified for Slim Dictate (see README.md).
+
 package dev.patrickgold.florisboard.dictate.provider
 
 import dev.patrickgold.florisboard.dictate.provider.ProviderListing.Filter
@@ -28,13 +30,13 @@ class ProviderListingTest {
     private val nothingInstalled: (String) -> Boolean = { false }
 
     private fun listed(accounts: ProviderAccounts, active: Set<String> = emptySet()) =
-        ProviderRegistry.presets
+        ProviderListing.offered
             .filter { ProviderListing.isListed(it, accounts, active, nothingInstalled) }
             .map { it.id }
 
     @Test
-    fun `a fresh install lists the two pinned providers and nothing else`() {
-        assertEquals(listOf(ProviderRegistry.CLOUD.id, ProviderRegistry.LOCAL.id), listed(accountsOf()))
+    fun `a fresh install lists the pinned on-device provider and nothing else`() {
+        assertEquals(listOf(ProviderRegistry.LOCAL.id), listed(accountsOf()))
     }
 
     @Test
@@ -83,14 +85,9 @@ class ProviderListingTest {
         assertTrue(ProviderListing.isPickable(openai, accounts, selectedId = openai.id, nothingInstalled))
     }
 
-    // Pinned is about the providers screen: a picker still offers Dictate Cloud only once there is credit.
     @Test
-    fun `Dictate Cloud is always listed but only pickable with a wallet`() {
-        val cloud = ProviderRegistry.CLOUD
-        assertTrue(ProviderListing.isListed(cloud, accountsOf(), emptySet(), nothingInstalled))
-        assertFalse(ProviderListing.isPickable(cloud, accountsOf(), selectedId = "", nothingInstalled))
-        val funded = accountsOf(ProviderAccount(providerId = cloud.id, apiKey = "wallet-token"))
-        assertTrue(ProviderListing.isPickable(cloud, funded, selectedId = "", nothingInstalled))
+    fun `Dictate Cloud is not offered`() {
+        assertFalse(ProviderRegistry.CLOUD in ProviderListing.offered)
     }
 
     // Issue #431: the keyboard's picker and the settings dialog offer one and the same list.

@@ -8,6 +8,8 @@
  *     http://www.apache.org/licenses/LICENSE-2.0
  */
 
+// Modified for Slim Dictate (see README.md).
+
 package dev.patrickgold.florisboard.dictate.provider
 
 import android.content.Context
@@ -461,7 +463,7 @@ class LocalTranscriptionProvider(
  * into native memory (~1s+ for Whisper tiny), so we keep it alive between transcriptions and only rebuild
  * when the model directory changes. Access is serialized; the app transcribes one clip at a time.
  */
-private object RecognizerCache {
+internal object RecognizerCache {
     private var key: String? = null
     private var recognizer: OfflineRecognizer? = null
     /** The id of the model [recognizer] was built from, as reported in [LocalTranscriptionProvider.residentModels]. */

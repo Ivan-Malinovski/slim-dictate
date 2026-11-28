@@ -8,6 +8,8 @@
  *     http://www.apache.org/licenses/LICENSE-2.0
  */
 
+// Modified for Slim Dictate (see README.md).
+
 package dev.patrickgold.florisboard.app.settings.advanced
 
 import kotlinx.serialization.json.Json
@@ -66,7 +68,7 @@ class BackupEncryptionTest {
         ZipOutputStream(file.outputStream()).use { zip ->
             zip.setLevel(Deflater.NO_COMPRESSION)
             zip.putNextEntry(ZipEntry(Backup.METADATA_JSON_NAME))
-            zip.write("""{"package":"net.devemperor.dictate","versionCode":99,"versionName":"6.5.0","timestamp":1}""".toByteArray())
+            zip.write("""{"package":"slimdictate.malinov.ski","versionCode":99,"versionName":"6.5.0","timestamp":1}""".toByteArray())
             zip.closeEntry()
             zip.putNextEntry(ZipEntry("jetpref_datastore/florisboard-app-prefs.jetpref"))
             zip.write("s;dictate__provider_accounts;\"{\\\"apiKey\\\":\\\"sk-the-secret-one\\\"}\"\n".toByteArray())

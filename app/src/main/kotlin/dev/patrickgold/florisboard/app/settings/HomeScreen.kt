@@ -14,12 +14,35 @@
  * limitations under the License.
  */
 
+// Modified for Slim Dictate (see README.md).
+
 package dev.patrickgold.florisboard.app.settings
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Adjust
+import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.MicOff
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.ui.text.style.TextOverflow
+import dev.patrickgold.florisboard.app.settings.dictate.BannerTone
+import dev.patrickgold.florisboard.app.settings.dictate.IconDisc
+import dev.patrickgold.florisboard.app.settings.dictate.QuickTile
+import dev.patrickgold.florisboard.app.settings.dictate.SectionLabel
+import dev.patrickgold.florisboard.app.settings.dictate.StatusBanner
+import dev.patrickgold.florisboard.app.settings.dictate.TileRow
+import dev.patrickgold.florisboard.app.settings.dictate.wordCount
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -46,7 +69,16 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.content.ContextCompat
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import dev.patrickgold.florisboard.app.settings.dictate.isOverlayServiceEnabled
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -84,38 +116,136 @@ import org.florisboard.lib.compose.stringRes
 
 @Composable
 fun HomeScreen() = FlorisScreen {
-    title = stringRes(R.string.settings__home__title)
+    title = "Slim Dictate"
     navigationIconVisible = false
-    previewFieldVisible = true
+    previewFieldVisible = false
 
     val navController = LocalNavController.current
     val context = LocalContext.current
 
-    actions {
-        FlorisIconButton(
-            onClick = { navController.navigate(Routes.Settings.Search) },
-            icon = Icons.Default.Search,
-        )
-    }
-
     content {
         val isCollapsed by prefs.internal.homeIsBetaToolboxCollapsed.collectAsState()
 
-        val isFlorisBoardEnabled by InputMethodUtils.observeIsFlorisboardEnabled(foregroundOnly = true)
-        val isFlorisBoardSelected by InputMethodUtils.observeIsFlorisboardSelected(foregroundOnly = true)
-        if (!isFlorisBoardEnabled) {
-            FlorisErrorCard(
-                modifier = Modifier.padding(8.dp),
-                showIcon = false,
-                text = stringRes(R.string.settings__home__ime_not_enabled),
-                onClick = { InputMethodUtils.showImeEnablerActivity(context) },
+        // Local addition: the time saved and the number of dictations come first.
+        // Passive dictation-stats summary (issue #142): appears once the user has dictated, taps through
+        // to the full statistics screen. No interruption — just a glanceable "time saved".
+        val statDictations by prefs.dictate.statsDictations.collectAsState()
+        val statWords by prefs.dictate.statsWords.collectAsState()
+        val statSpoken by prefs.dictate.statsSpokenSeconds.collectAsState()
+        if (statDictations > 0L) {
+            val saved = DictateStats.savedSeconds(statWords, statSpoken)
+            Card(
+                modifier = Modifier
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .fillMaxWidth()
+                    .clickable { navController.navigate(Routes.Settings.DictateStats) },
+                shape = RoundedCornerShape(28.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                ),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(Icons.Default.Schedule, contentDescription = null, modifier = Modifier.size(24.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        // Small "saved" label so it's clear the figure is time saved, not usage time.
+                        Text(
+                            stringRes(R.string.dictate__stats_time_saved),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.75f),
+                        )
+                        // Emphasized time + count on one line.
+                        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                homeDuration(saved.toLong()),
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Text(
+                                "· ${NumberFormat.getIntegerInstance().format(statDictations)} ${stringRes(R.string.dictate__stats_dictations)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.padding(bottom = 2.dp),
+                            )
+                        }
+                    }
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+                }
+            }
+        }
+
+
+        // Pill-only build: there is no keyboard to enable. The one thing that must be on is the
+        // floating pill's accessibility service, so point to its setup screen until it is.
+        val lifecycleOwner = LocalLifecycleOwner.current
+        var pillServiceOn by remember { mutableStateOf(isOverlayServiceEnabled(context)) }
+        // Without the microphone the pill shows but cannot record, and nothing says why. The keyboard's setup
+        // flow used to ask for it; this build has no such flow, so Home does.
+        val micOk = { ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED }
+        var micGranted by remember { mutableStateOf(micOk()) }
+        val requestMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            micGranted = micOk()
+        }
+        DisposableEffect(lifecycleOwner) {
+            val observer = LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_RESUME) {
+                    pillServiceOn = isOverlayServiceEnabled(context)
+                    micGranted = micOk()
+                }
+            }
+            lifecycleOwner.lifecycle.addObserver(observer)
+            onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        }
+        // The setup wizard picked the transcription provider; this build has none. A cloud provider that is
+        // active without a key fails every dictation with "No API key set", even when an on-device model is
+        // installed, because choosing a model does not choose the provider.
+        val providerAccounts by prefs.dictate.providerAccounts.collectAsState()
+        val activeTranscriptionId by prefs.dictate.transcriptionProviderId.collectAsState()
+        val activeAccount = providerAccounts.getOrEmpty(activeTranscriptionId)
+        if (activeAccount.apiKey.isBlank() && activeAccount.requiresCredential) {
+            StatusBanner(
+                icon = Icons.Default.Key,
+                tone = BannerTone.Problem,
+                text = "The active transcription provider needs an API key. Tap to pick the on-device one.",
+                onClick = { navController.navigate(Routes.Settings.DictateProviders) },
             )
-        } else if (!isFlorisBoardSelected) {
-            FlorisWarningCard(
-                modifier = Modifier.padding(8.dp),
-                showIcon = false,
-                text = stringRes(R.string.settings__home__ime_not_selected),
-                onClick = { InputMethodUtils.showImePicker(context) },
+        }
+        // Hidden by dragging the pill to the bottom of the screen: say so, and offer the way back.
+        val snoozeUntil by prefs.dictate.floatingButtonSnoozeUntil.collectAsState()
+        val homeScope = rememberCoroutineScope()
+        if (snoozeUntil > System.currentTimeMillis()) {
+            StatusBanner(
+                icon = Icons.Default.VisibilityOff,
+                tone = BannerTone.Notice,
+                text = "The pill is hidden until " +
+                    java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(snoozeUntil)) +
+                    ". Tap to show it now.",
+                onClick = { homeScope.launch { prefs.dictate.floatingButtonSnoozeUntil.set(0L) } },
+            )
+        }
+        if (!micGranted) {
+            StatusBanner(
+                icon = Icons.Default.MicOff,
+                tone = BannerTone.Problem,
+                text = "Microphone access is off, so the pill cannot record. Tap to allow.",
+                onClick = {
+                    val wanted = buildList {
+                        add(Manifest.permission.RECORD_AUDIO)
+                        if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                    requestMic.launch(wanted.toTypedArray())
+                },
+            )
+        }
+        if (!pillServiceOn) {
+            StatusBanner(
+                icon = Icons.Default.Adjust,
+                tone = BannerTone.Problem,
+                text = "The floating pill is not set up yet. Tap to enable it.",
+                onClick = { navController.navigate(Routes.Settings.DictateFloatingButton) },
             )
         }
 
@@ -125,9 +255,9 @@ fun HomeScreen() = FlorisScreen {
         var showRecoveryDialog by remember { mutableStateOf(false) }
         val recoveryScope = rememberCoroutineScope()
         if (settingsUnreadable) {
-            FlorisErrorCard(
-                modifier = Modifier.padding(8.dp),
-                showIcon = false,
+            StatusBanner(
+                icon = Icons.Default.ErrorOutline,
+                tone = BannerTone.Problem,
                 text = stringRes(R.string.dictate__settings_unreadable_card),
                 onClick = { showRecoveryDialog = true },
             )
@@ -157,54 +287,97 @@ fun HomeScreen() = FlorisScreen {
             }
         }
 
-        // Passive dictation-stats summary (issue #142): appears once the user has dictated, taps through
-        // to the full statistics screen. No interruption — just a glanceable "time saved".
-        val statDictations by prefs.dictate.statsDictations.collectAsState()
-        val statWords by prefs.dictate.statsWords.collectAsState()
-        val statSpoken by prefs.dictate.statsSpokenSeconds.collectAsState()
-        if (statDictations > 0L) {
-            val saved = DictateStats.savedSeconds(statWords, statSpoken)
-            Card(
-                modifier = Modifier
-                    .padding(8.dp)
-                    .fillMaxWidth()
-                    .clickable { navController.navigate(Routes.Settings.DictateStats) },
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                ),
+        // --- Local addition: the things used most, one tap from the start screen ---------------------------
+        val mappings by prefs.dictate.customMappings.collectAsState()
+        val customWordsRaw by prefs.dictate.customWords.collectAsState()
+        val jevOn by prefs.dictate.jevEnabled.collectAsState()
+        val rules = mappings.items
+        val colors = MaterialTheme.colorScheme
+        Card(
+            modifier = Modifier
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .fillMaxWidth()
+                .clickable { navController.navigate(Routes.Settings.DictateMappings) },
+            shape = RoundedCornerShape(28.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = colors.primaryContainer,
+                contentColor = colors.onPrimaryContainer,
+            ),
+        ) {
+            Row(
+                modifier = Modifier.padding(start = 20.dp, end = 12.dp, top = 18.dp, bottom = 18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Icon(Icons.Default.Schedule, contentDescription = null, modifier = Modifier.size(24.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        // Small "saved" label so it's clear the figure is time saved, not usage time.
+                IconDisc(Icons.Default.SwapHoriz, container = colors.primary, content = colors.onPrimary, size = 48)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Word replacements", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        if (rules.isEmpty()) "Fix words the speech model keeps getting wrong"
+                        else "${rules.size} ${if (rules.size == 1) "rule" else "rules"}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onPrimaryContainer.copy(alpha = 0.8f),
+                    )
+                    if (rules.isNotEmpty()) {
                         Text(
-                            stringRes(R.string.dictate__stats_time_saved),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
+                            rules.takeLast(2).reversed().joinToString("   ·   ") { "${it.from} \u2192 ${it.to.ifBlank { "\u2205" }}" },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.onPrimaryContainer.copy(alpha = 0.65f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
-                        // Emphasized time + count on one line.
-                        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                homeDuration(saved.toLong()),
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Text(
-                                "· ${NumberFormat.getIntegerInstance().format(statDictations)} ${stringRes(R.string.dictate__stats_dictations)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.padding(bottom = 2.dp),
-                            )
-                        }
                     }
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+                }
+                FilledIconButton(onClick = { navController.navigate(Routes.Settings.DictateMappings) }) {
+                    Icon(Icons.Default.Add, contentDescription = "Add a replacement")
                 }
             }
         }
+        TileRow(
+            first = {
+                QuickTile(
+                    icon = Icons.Default.Spellcheck,
+                    title = "Custom words",
+                    summary = wordCount(customWordsRaw).let { if (it == 0) "Names to spell right" else "$it ${if (it == 1) "word" else "words"}" },
+                    onClick = { navController.navigate(Routes.Settings.DictateCustomWords) },
+                    modifier = it,
+                )
+            },
+            second = {
+                QuickTile(
+                    icon = Icons.Default.Tune,
+                    title = "Jev & spoken words",
+                    summary = if (jevOn) "Cleanup on" else "Cleanup off",
+                    onClick = { navController.navigate(Routes.Settings.DictateJev) },
+                    modifier = it,
+                )
+            },
+        )
+        TileRow(
+            first = {
+                QuickTile(
+                    icon = if (pillServiceOn) Icons.Default.Adjust else Icons.Default.ErrorOutline,
+                    title = "Floating pill",
+                    summary = when {
+                        !pillServiceOn -> "Not set up"
+                        snoozeUntil > System.currentTimeMillis() -> "Hidden for now"
+                        else -> "On"
+                    },
+                    onClick = { navController.navigate(Routes.Settings.DictateFloatingButton) },
+                    modifier = it,
+                )
+            },
+            second = {
+                QuickTile(
+                    icon = Icons.Default.History,
+                    title = "History",
+                    summary = "Past dictations",
+                    onClick = { navController.navigate(Routes.Settings.DictateHistory) },
+                    modifier = it,
+                )
+            },
+        )
+        Spacer(Modifier.height(8.dp))
 
         // Milestone celebrations are shown on the keyboard (Smartbar nudge), consistent with rate/donate
         // (issue #142) — see DictateController.showMilestoneNudge. Not surfaced here.
@@ -248,6 +421,7 @@ fun HomeScreen() = FlorisScreen {
                 dictateContext.startActivity(TranscribeShareActivity.intentFor(dictateContext, uri))
             }
         }
+        SectionLabel("All settings")
         Preference(
             icon = Icons.Default.Mic,
             title = stringRes(R.string.dictate__title),
@@ -262,63 +436,11 @@ fun HomeScreen() = FlorisScreen {
             },
         )
         Preference(
-            icon = Icons.Default.Language,
-            title = stringRes(R.string.settings__localization__title),
-            onClick = { navController.navigate(Routes.Settings.Localization) },
-        )
-        Preference(
-            icon = Icons.Outlined.Palette,
-            title = stringRes(R.string.settings__theme__title),
-            onClick = { navController.navigate(Routes.Settings.Theme) },
-        )
-        Preference(
-            icon = Icons.Outlined.Keyboard,
-            title = stringRes(R.string.settings__keyboard__title),
-            onClick = { navController.navigate(Routes.Settings.Keyboard) },
-        )
-        Preference(
-            icon = Icons.Default.SmartButton,
-            title = stringRes(R.string.settings__smartbar__title),
-            onClick = { navController.navigate(Routes.Settings.Smartbar) },
-        )
-        Preference(
-            icon = Icons.Default.Spellcheck,
-            title = stringRes(R.string.settings__typing__title),
-            onClick = { navController.navigate(Routes.Settings.Typing) },
-        )
-        Preference(
-            icon = Icons.Default.Gesture,
-            title = stringRes(R.string.settings__gestures__title),
-            onClick = { navController.navigate(Routes.Settings.Gestures) },
-        )
-        Preference(
-            icon = Icons.AutoMirrored.Outlined.Assignment,
-            title = stringRes(R.string.settings__clipboard__title),
-            onClick = { navController.navigate(Routes.Settings.Clipboard) },
-        )
-        Preference(
-            icon = Icons.Default.SentimentSatisfiedAlt,
-            title = stringRes(R.string.settings__media__title),
-            onClick = { navController.navigate(Routes.Settings.Media) },
-        )
-        // With the other tools the Smartbar opens (issue #424): it is one, and not a dictation feature.
-        Preference(
-            icon = Icons.Outlined.Translate,
-            title = stringRes(R.string.settings__translation__title),
-            onClick = { navController.navigate(Routes.Settings.Translation) },
-        )
-        Preference(
-            icon = Icons.Default.Extension,
-            title = stringRes(R.string.ext__home__title),
-            onClick = { navController.navigate(Routes.Ext.Home) },
-        )
-        Preference(
             icon = Icons.Outlined.Build,
             title = stringRes(R.string.settings__other__title),
             onClick = { navController.navigate(Routes.Settings.Other) },
         )
-        // The user guide (Dictate): every feature and setting explained with pictures, on the GitHub wiki.
-        // The screens themselves carry labels only, so this is where the explanations live.
+        // Slim Dictate: help is this fork's README (upstream's wiki describes features that are not here).
         Preference(
             icon = Icons.AutoMirrored.Outlined.HelpOutline,
             title = stringRes(R.string.settings__help__title),

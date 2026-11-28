@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+// Modified for Slim Dictate (see README.md).
+
 import com.android.build.api.dsl.ApplicationExtension
 import org.gradle.api.tasks.testing.logging.TestLogEvent
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
@@ -68,7 +70,7 @@ configure<ApplicationExtension> {
     }
 
     defaultConfig {
-        applicationId = "net.devemperor.dictate"
+        applicationId = "slimdictate.malinov.ski"
         minSdk = projectMinSdk.toInt()
         targetSdk = projectTargetSdk.toInt()
         versionCode = projectVersionCode.toInt()
@@ -84,7 +86,7 @@ configure<ApplicationExtension> {
         // account. Real users pay nothing for it — the bundle is split per architecture, so a phone
         // only ever downloads the libraries it can run. See tools/fetch-sherpa-onnx.sh.
         ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+            abiFilters += listOf("arm64-v8a")
         }
 
         buildConfigField("String", "BUILD_COMMIT_HASH", "\"${getGitCommitHash().get()}\"")
@@ -93,6 +95,13 @@ configure<ApplicationExtension> {
             maybeCreate("main").apply {
                 assets.directories += "src/main/assets"
             }
+        }
+    }
+
+    packaging {
+        jniLibs {
+            // Pill-only build: no translation bar and no text scanning.
+            excludes += listOf("**/libdictate_bergamot.so", "**/libmlkit_google_ocr_pipeline.so")
         }
     }
 
@@ -114,9 +123,6 @@ configure<ApplicationExtension> {
     // (see keystore.properties.template) so the keystore/passwords never get committed. When the file
     // is absent (e.g. on CI without secrets, or a contributor's machine) the release build simply has
     // no signing config attached and falls back to an unsigned build, exactly as before.
-    //
-    // IMPORTANT: For uploads to Google Play this must be the *upload key* the existing
-    // net.devemperor.dictate listing expects (the old Java app's key) — a fresh key gets rejected.
     val keystorePropsFile = rootProject.file("keystore.properties")
     val keystoreProps = if (keystorePropsFile.exists()) {
         Properties().apply { keystorePropsFile.inputStream().use { load(it) } }
@@ -213,6 +219,17 @@ tasks.withType<Test> {
     // finishes shutting down (issue #331).
     maxHeapSize = "2g"
     useJUnitPlatform()
+    // Slim Dictate: the keyboard's asset files are deleted, so the upstream tests that read them are skipped.
+    // Their sources stay, to keep upstream merges clean.
+    exclude(
+        listOf(
+            "AfrikaansLanguageTest", "AutocorrectEvalTest", "BundledThemesTest", "CaseMixedListTest",
+            "ChineseSubtypesTest", "DictionaryJudgeableTest", "Distance2EquivalenceTest", "EmojiAnnotationsTest",
+            "EmojiSearchEngineTest", "GlideAccentTest", "HighContrastThemeTest", "KeyboardAssetReferencesTest",
+            "LearningEvalTest", "NgramIndexTest", "NgramMemoryTest", "NumericAdvancedLayoutsTest",
+            "PopupMappingsTest", "PrefixOrderTest", "PrefixSlipEvalTest", "ReaderMergeEvalTest",
+        ).map { "**/$it*" },
+    )
 }
 
 kover {
@@ -225,9 +242,10 @@ dependencies {
     // testImplementation(composeBom)
     // androidTestImplementation(composeBom)
 
-    // Play Billing for the optional Dictate Cloud credit packs (#255 follow-up). Version 8 is
-    // not a choice: from 31.08.2026 Play refuses uploads built against anything older.
-    implementation(libs.android.billing.ktx)
+    // Slim Dictate sells nothing: the library is only here so upstream's Dictate Cloud sources still
+    // compile. compileOnly keeps it, its permission and its activities out of the app.
+    compileOnly(libs.android.billing.ktx)
+    testImplementation(libs.android.billing.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.activity.ktx)
     implementation(libs.androidx.autofill)
@@ -292,8 +310,6 @@ dependencies {
     implementation(projects.lib.compose)
 
     // Wearable Data Layer: settings sync + tethered transcription with the Wear OS app (#106).
-    implementation(libs.play.services.wearable)
-    implementation(libs.kotlinx.coroutines.play.services)
     implementation(projects.lib.kotlin)
     implementation(projects.lib.snygg)
 
@@ -352,7 +368,8 @@ val verifyBergamotLib by tasks.registering {
         }
     }
 }
-tasks.named("preBuild").configure { dependsOn(verifyBergamotLib) }
+// Pill-only build: no on-device translation, so the bergamot library is not required.
+// tasks.named("preBuild").configure { dependsOn(verifyBergamotLib) }
 
 fun getGitCommitHash(short: Boolean = false): Provider<String> {
     if (!File(".git").exists()) {

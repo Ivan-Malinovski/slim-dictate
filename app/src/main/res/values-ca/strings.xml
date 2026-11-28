@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for Slim Dictate (see README.md). -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
-    <string name="app_name">Dictate</string>
+    <string name="app_name">Slim Dictate</string>
     <string name="key__phone_pause" comment="Label for the Pause key in the telephone keyboard layout">Pausa</string>
     <string name="key__phone_wait" comment="Label for the Wait key in the telephone keyboard layout">Espera</string>
     <string name="key_popup__threedots_alt" comment="Content description for the three-dots icon in a key popup">Icona de tres punts. Si és visible, indica que es poden utilitzar més lletres si es prem més temps.</string>
@@ -1120,9 +1121,6 @@
     <string name="unit__percent__symbol">{v} %</string>
     <string name="unit__display_pixel__symbol">{v} dp</string>
     <string name="unit__display_pixel_per_seconds__symbol">{v} dp/s</string>
-    <string name="dictate__accessibility_service_label">Botó flotant de Dictate</string>
-    <string name="dictate__accessibility_service_summary">Mostra un botó flotant per dictar a qualsevol camp de text.</string>
-    <string name="dictate__accessibility_service_description">Dictate utilitza aquest servei per al botó de dictat flotant. Quan està activat, detecta quan un camp de text té el focus en qualsevol aplicació — perquè el botó pugui aparèixer — i insereix la teva parla transcrita en aquest camp. Dictate només llegeix el camp enfocat per col·locar el text al cursor; no recopila, emmagatzema ni comparteix cap altre contingut de la pantalla.</string>
     <string name="dictate__overlay_notification_channel">Botó de dictat flotant</string>
     <string name="dictate__overlay_notification_recording">Gravant — toca el botó flotant per transcriure</string>
     <string name="dictate__overlay_notification_working">Transcrivint…</string>

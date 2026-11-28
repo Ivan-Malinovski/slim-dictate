@@ -8,6 +8,8 @@
  *     http://www.apache.org/licenses/LICENSE-2.0
  */
 
+// Modified for Slim Dictate (see README.md).
+
 package dev.patrickgold.florisboard.app.settings.dictate
 
 import android.Manifest
@@ -82,6 +84,7 @@ import dev.patrickgold.florisboard.dictate.DictateFloatingButtonSize
 import kotlinx.coroutines.launch
 import org.florisboard.lib.color.ColorMappings
 import dev.patrickgold.jetpref.datastore.ui.ColorPickerPreference
+import dev.patrickgold.jetpref.datastore.ui.DialogSliderPreference
 import dev.patrickgold.jetpref.datastore.ui.ListPreference
 import dev.patrickgold.jetpref.datastore.ui.Preference
 import dev.patrickgold.jetpref.datastore.ui.PreferenceGroup
@@ -99,7 +102,7 @@ import org.florisboard.lib.compose.stringRes
  */
 @Composable
 fun DictateFloatingButtonScreen() = FlorisScreen {
-    title = stringRes(R.string.dictate__floating_button_title)
+    title = "Floating pill"
     previewFieldVisible = true
     iconSpaceReserved = true
 
@@ -138,8 +141,8 @@ fun DictateFloatingButtonScreen() = FlorisScreen {
             prefs.dictate.floatingButtonEnabled,
             icon = Icons.Default.Adjust,
             modifier = Modifier.settingsSearchAnchor("dictate__floating_button_enable_title"),
-            title = stringRes(R.string.dictate__floating_button_enable_title),
-            summary = stringRes(R.string.dictate__floating_button_enable_summary),
+            title = "Show the pill",
+            summary = "Dictate into any app, over any keyboard.",
         )
 
         if (enabled) {
@@ -179,186 +182,218 @@ fun DictateFloatingButtonScreen() = FlorisScreen {
         }
 
         if (enabled && serviceEnabled) {
-            // When it appears (issue #439), one choice where there used to be two switches about keyboards.
-            ListPreference(
-                prefs.dictate.floatingButtonShowWhen,
-                icon = Icons.Default.Keyboard,
-                modifier = Modifier.settingsSearchAnchor("dictate__floating_button_show_when_title"),
-                title = stringRes(R.string.dictate__floating_button_show_when_title),
-                entries = listPrefEntries {
-                    entry(
-                        DictateFloatingButtonShowWhen.FIELD_SELECTED,
-                        stringRes(R.string.dictate__floating_button_show_when_field),
-                    )
-                    entry(
-                        DictateFloatingButtonShowWhen.KEYBOARD_OPEN,
-                        stringRes(R.string.dictate__floating_button_show_when_keyboard),
-                    )
-                    entry(
-                        DictateFloatingButtonShowWhen.ALSO_WITH_DICTATE_KEYBOARD,
-                        stringRes(R.string.dictate__floating_button_show_when_dictate_keyboard),
-                    )
-                },
-            )
+            // Local addition: grouped (where it appears, how it looks, how it behaves) instead of one long list.
+            // Hidden by dragging the pill to the bottom of the screen (see BubbleSnoozeUi).
+            val snoozeUntil by prefs.dictate.floatingButtonSnoozeUntil.collectAsState()
+            val snoozeScope = rememberCoroutineScope()
+            if (snoozeUntil > System.currentTimeMillis()) {
+                Preference(
+                    icon = Icons.Default.Adjust,
+                    title = "The pill is hidden until " +
+                        java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(snoozeUntil)),
+                    summary = "Tap to show it now",
+                    onClick = { snoozeScope.launch { prefs.dictate.floatingButtonSnoozeUntil.set(0L) } },
+                )
+            }
 
-            // Where it may appear at all (issue #392), directly under the other "where" switch: a
-            // banking app that objects to overlays, or an app that already has a microphone of its own.
-            Preference(
-                icon = Icons.Default.Apps,
-                modifier = Modifier.settingsSearchAnchor("dictate__floating_button_apps_title"),
-                title = stringRes(R.string.dictate__floating_button_apps_title),
-                summary = when (appScope) {
-                    DictateFloatingButtonAppScope.ALL ->
-                        stringRes(R.string.dictate__floating_button_apps_summary_all)
-                    DictateFloatingButtonAppScope.ONLY_SELECTED ->
-                        stringRes(R.string.dictate__floating_button_apps_summary_only, "n" to appCount)
-                    DictateFloatingButtonAppScope.EXCEPT_SELECTED ->
-                        stringRes(R.string.dictate__floating_button_apps_summary_except, "n" to appCount)
-                },
-                onClick = { navController.navigate(Routes.Settings.DictateFloatingButtonApps) },
-            )
+            PreferenceGroup(title = "Where it appears") {
+                // When it appears (issue #439), one choice where there used to be two switches about keyboards.
+                ListPreference(
+                    prefs.dictate.floatingButtonShowWhen,
+                    icon = Icons.Default.Keyboard,
+                    modifier = Modifier.settingsSearchAnchor("dictate__floating_button_show_when_title"),
+                    title = stringRes(R.string.dictate__floating_button_show_when_title),
+                    entries = listPrefEntries {
+                        entry(
+                            DictateFloatingButtonShowWhen.FIELD_SELECTED,
+                            stringRes(R.string.dictate__floating_button_show_when_field),
+                        )
+                        entry(
+                            DictateFloatingButtonShowWhen.KEYBOARD_OPEN,
+                            stringRes(R.string.dictate__floating_button_show_when_keyboard),
+                        )
+                        entry(
+                            DictateFloatingButtonShowWhen.ALSO_WITH_DICTATE_KEYBOARD,
+                            stringRes(R.string.dictate__floating_button_show_when_dictate_keyboard),
+                        )
+                    },
+                )
 
-            ListPreference(
-                prefs.dictate.floatingButtonDesign,
-                icon = Icons.Default.Brush,
-                modifier = Modifier.settingsSearchAnchor("dictate__floating_button_design_title"),
-                title = stringRes(R.string.dictate__floating_button_design_title),
-                entries = listPrefEntries {
-                    entry(
-                        DictateFloatingButtonDesign.PILL,
-                        stringRes(R.string.dictate__floating_button_design_pill),
-                        stringRes(R.string.dictate__floating_button_design_pill_summary),
-                    )
-                    entry(
-                        DictateFloatingButtonDesign.RING,
-                        stringRes(R.string.dictate__floating_button_design_ring),
-                        stringRes(R.string.dictate__floating_button_design_ring_summary),
-                    )
-                    entry(
-                        DictateFloatingButtonDesign.ORB,
-                        stringRes(R.string.dictate__floating_button_design_orb),
-                        stringRes(R.string.dictate__floating_button_design_orb_summary),
-                    )
-                    entry(
-                        DictateFloatingButtonDesign.CLOUD,
-                        stringRes(R.string.dictate__floating_button_design_cloud),
-                        stringRes(R.string.dictate__floating_button_design_cloud_summary),
-                    )
-                    entry(
-                        DictateFloatingButtonDesign.AURORA,
-                        stringRes(R.string.dictate__floating_button_design_aurora),
-                        stringRes(R.string.dictate__floating_button_design_aurora_summary),
-                    )
-                    entry(
-                        DictateFloatingButtonDesign.LATTICE,
-                        stringRes(R.string.dictate__floating_button_design_lattice),
-                        stringRes(R.string.dictate__floating_button_design_lattice_summary),
-                    )
-                },
-            )
+                // Where it may appear at all (issue #392), directly under the other "where" switch: a
+                // banking app that objects to overlays, or an app that already has a microphone of its own.
+                Preference(
+                    icon = Icons.Default.Apps,
+                    modifier = Modifier.settingsSearchAnchor("dictate__floating_button_apps_title"),
+                    title = stringRes(R.string.dictate__floating_button_apps_title),
+                    summary = when (appScope) {
+                        DictateFloatingButtonAppScope.ALL ->
+                            stringRes(R.string.dictate__floating_button_apps_summary_all)
+                        DictateFloatingButtonAppScope.ONLY_SELECTED ->
+                            stringRes(R.string.dictate__floating_button_apps_summary_only, "n" to appCount)
+                        DictateFloatingButtonAppScope.EXCEPT_SELECTED ->
+                            stringRes(R.string.dictate__floating_button_apps_summary_except, "n" to appCount)
+                    },
+                    onClick = { navController.navigate(Routes.Settings.DictateFloatingButtonApps) },
+                )
+            }
 
-            ListPreference(
-                prefs.dictate.floatingButtonSize,
-                icon = Icons.Default.PhotoSizeSelectSmall,
-                modifier = Modifier.settingsSearchAnchor("dictate__floating_button_size_title"),
-                title = stringRes(R.string.dictate__floating_button_size_title),
-                entries = listPrefEntries {
-                    entry(
-                        DictateFloatingButtonSize.SMALL,
-                        stringRes(R.string.dictate__floating_button_size_small),
-                    )
-                    entry(
-                        DictateFloatingButtonSize.MEDIUM,
-                        stringRes(R.string.dictate__floating_button_size_medium),
-                    )
-                    entry(
-                        DictateFloatingButtonSize.LARGE,
-                        stringRes(R.string.dictate__floating_button_size_large),
-                    )
-                },
-            )
+            PreferenceGroup(title = "Look") {
+                ListPreference(
+                    prefs.dictate.floatingButtonDesign,
+                    icon = Icons.Default.Brush,
+                    modifier = Modifier.settingsSearchAnchor("dictate__floating_button_design_title"),
+                    title = stringRes(R.string.dictate__floating_button_design_title),
+                    entries = listPrefEntries {
+                        entry(
+                            DictateFloatingButtonDesign.PILL,
+                            stringRes(R.string.dictate__floating_button_design_pill),
+                            stringRes(R.string.dictate__floating_button_design_pill_summary),
+                        )
+                        entry(
+                            DictateFloatingButtonDesign.RING,
+                            stringRes(R.string.dictate__floating_button_design_ring),
+                            stringRes(R.string.dictate__floating_button_design_ring_summary),
+                        )
+                        entry(
+                            DictateFloatingButtonDesign.ORB,
+                            stringRes(R.string.dictate__floating_button_design_orb),
+                            stringRes(R.string.dictate__floating_button_design_orb_summary),
+                        )
+                        entry(
+                            DictateFloatingButtonDesign.CLOUD,
+                            stringRes(R.string.dictate__floating_button_design_cloud),
+                            stringRes(R.string.dictate__floating_button_design_cloud_summary),
+                        )
+                        entry(
+                            DictateFloatingButtonDesign.AURORA,
+                            stringRes(R.string.dictate__floating_button_design_aurora),
+                            stringRes(R.string.dictate__floating_button_design_aurora_summary),
+                        )
+                        entry(
+                            DictateFloatingButtonDesign.LATTICE,
+                            stringRes(R.string.dictate__floating_button_design_lattice),
+                            stringRes(R.string.dictate__floating_button_design_lattice_summary),
+                        )
+                    },
+                )
 
-            SwitchPreference(
-                prefs.dictate.floatingButtonSnapToEdge,
-                icon = Icons.Default.PushPin,
-                modifier = Modifier.settingsSearchAnchor("dictate__floating_button_snap_title"),
-                title = stringRes(R.string.dictate__floating_button_snap_title),
-                summaryOn = stringRes(R.string.dictate__floating_button_snap_summary_on),
-                summaryOff = stringRes(R.string.dictate__floating_button_snap_summary_off),
-            )
+                ListPreference(
+                    prefs.dictate.floatingButtonSize,
+                    icon = Icons.Default.PhotoSizeSelectSmall,
+                    modifier = Modifier.settingsSearchAnchor("dictate__floating_button_size_title"),
+                    title = stringRes(R.string.dictate__floating_button_size_title),
+                    entries = listPrefEntries {
+                        entry(
+                            DictateFloatingButtonSize.SMALL,
+                            stringRes(R.string.dictate__floating_button_size_small),
+                        )
+                        entry(
+                            DictateFloatingButtonSize.MEDIUM,
+                            stringRes(R.string.dictate__floating_button_size_medium),
+                        )
+                        entry(
+                            DictateFloatingButtonSize.LARGE,
+                            stringRes(R.string.dictate__floating_button_size_large),
+                        )
+                    },
+                )
 
-            ColorPickerPreference(
-                prefs.dictate.floatingButtonColor,
-                icon = Icons.Default.ColorLens,
-                modifier = Modifier.settingsSearchAnchor("dictate__floating_button_color_title"),
-                title = stringRes(R.string.dictate__floating_button_color_title),
-                defaultValueLabel = stringRes(R.string.action__default),
-                showAlphaSlider = false,
-                defaultColors = ColorMappings.colors,
-                // Enable the full RGB/HSV picker (not just the preset palette), matching the accent color.
-                enableAdvancedLayout = true,
-            )
+                ColorPickerPreference(
+                    prefs.dictate.floatingButtonColor,
+                    icon = Icons.Default.ColorLens,
+                    modifier = Modifier.settingsSearchAnchor("dictate__floating_button_color_title"),
+                    title = stringRes(R.string.dictate__floating_button_color_title),
+                    defaultValueLabel = stringRes(R.string.action__default),
+                    showAlphaSlider = false,
+                    defaultColors = ColorMappings.colors,
+                    // Enable the full RGB/HSV picker (not just the preset palette), matching the accent color.
+                    enableAdvancedLayout = true,
+                )
 
-            SwitchPreference(
-                prefs.dictate.floatingButtonAutoDim,
-                icon = Icons.Default.BlurOn,
-                modifier = Modifier.settingsSearchAnchor("dictate__floating_button_auto_dim_title"),
-                title = stringRes(R.string.dictate__floating_button_auto_dim_title),
-                summaryOn = stringRes(R.string.dictate__floating_button_auto_dim_summary_on),
-                summaryOff = stringRes(R.string.dictate__floating_button_auto_dim_summary_off),
-            )
+                DialogSliderPreference(
+                    prefs.dictate.floatingButtonOpacity,
+                    icon = Icons.Default.BlurOn,
+                    title = "Opacity",
+                    valueLabel = { "$it%" },
+                    min = 20,
+                    max = 100,
+                    stepIncrement = 5,
+                )
 
-            SwitchPreference(
-                prefs.dictate.floatingButtonRememberPosition,
-                icon = Icons.Default.PinDrop,
-                modifier = Modifier.settingsSearchAnchor("dictate__floating_button_remember_position_title"),
-                title = stringRes(R.string.dictate__floating_button_remember_position_title),
-                summaryOn = stringRes(R.string.dictate__floating_button_remember_position_summary_on),
-                summaryOff = stringRes(R.string.dictate__floating_button_remember_position_summary_off),
-            )
+                SwitchPreference(
+                    prefs.dictate.floatingButtonAutoDim,
+                    icon = Icons.Default.BlurOn,
+                    modifier = Modifier.settingsSearchAnchor("dictate__floating_button_auto_dim_title"),
+                    title = stringRes(R.string.dictate__floating_button_auto_dim_title),
+                    summaryOn = stringRes(R.string.dictate__floating_button_auto_dim_summary_on),
+                    summaryOff = stringRes(R.string.dictate__floating_button_auto_dim_summary_off),
+                )
+            }
 
-            // The small buttons beside the bubble — cancel and pause while it records, undo after it — as one
-            // list, the way the hold menu below is one. They used to be a switch for undo and nothing at all
-            // for the other two. Vibration on a tap is not here any more: it follows Sounds & Vibration.
-            val sideButtons = BubbleSideButton.entries.filter { it.pref(prefs).collectAsState().value }
-            Preference(
-                icon = Icons.Default.SmartButton,
-                modifier = Modifier.settingsSearchAnchor("dictate__floating_button_side_buttons_title"),
-                title = stringRes(R.string.dictate__floating_button_side_buttons_title),
-                summary = if (sideButtons.isEmpty()) {
-                    stringRes(R.string.quick_action__noop)
-                } else {
-                    sideButtons.map { stringRes(it.labelRes) }.joinToString()
-                },
-                onClick = { showSideButtonsDialog = true },
-            )
+            PreferenceGroup(title = "Behaviour") {
+                SwitchPreference(
+                    prefs.dictate.floatingButtonSnapToEdge,
+                    icon = Icons.Default.PushPin,
+                    modifier = Modifier.settingsSearchAnchor("dictate__floating_button_snap_title"),
+                    title = stringRes(R.string.dictate__floating_button_snap_title),
+                    summaryOn = stringRes(R.string.dictate__floating_button_snap_summary_on),
+                    summaryOff = stringRes(R.string.dictate__floating_button_snap_summary_off),
+                )
 
-            SwitchPreference(
-                prefs.dictate.floatingButtonCopyToClipboard,
-                icon = Icons.Default.ContentCopy,
-                modifier = Modifier.settingsSearchAnchor("dictate__floating_button_copy_to_clipboard_title"),
-                title = stringRes(R.string.dictate__floating_button_copy_to_clipboard_title),
-                summaryOn = stringRes(R.string.dictate__floating_button_copy_to_clipboard_summary_on),
-                summaryOff = stringRes(R.string.dictate__floating_button_copy_to_clipboard_summary_off),
-            )
+                SwitchPreference(
+                    prefs.dictate.floatingButtonRememberPosition,
+                    icon = Icons.Default.PinDrop,
+                    modifier = Modifier.settingsSearchAnchor("dictate__floating_button_remember_position_title"),
+                    title = stringRes(R.string.dictate__floating_button_remember_position_title),
+                    summaryOn = stringRes(R.string.dictate__floating_button_remember_position_summary_on),
+                    summaryOff = stringRes(R.string.dictate__floating_button_remember_position_summary_off),
+                )
 
-            // What holding the button offers besides the prompts (issue #408). The hold is the only free
-            // gesture the bubble has (#357), so this menu is where anything that is not the microphone
-            // lives — each entry off by default, since for a Gboard + bubble user this menu is their only
-            // route to the prompts and nothing should join it unasked. One row rather than a switch each:
-            // these are the contents of a single list, and the summary is the list as it stands.
-            val menuActions = BubbleMenuAction.entries.filter { it.pref(prefs).collectAsState().value }
-            Preference(
-                icon = Icons.Default.TouchApp,
-                modifier = Modifier.settingsSearchAnchor("dictate__floating_button_menu_group"),
-                title = stringRes(R.string.dictate__floating_button_menu_group),
-                summary = if (menuActions.isEmpty()) {
-                    stringRes(R.string.quick_action__noop)
-                } else {
-                    menuActions.map { stringRes(it.labelRes) }.joinToString()
-                },
-                onClick = { showMenuDialog = true },
-            )
+                // The small buttons beside the bubble — cancel and pause while it records, undo after it — as one
+                // list, the way the hold menu below is one. They used to be a switch for undo and nothing at all
+                // for the other two. Vibration on a tap is not here any more: it follows Sounds & Vibration.
+                val sideButtons = BubbleSideButton.entries.filter { it.pref(prefs).collectAsState().value }
+                Preference(
+                    icon = Icons.Default.SmartButton,
+                    modifier = Modifier.settingsSearchAnchor("dictate__floating_button_side_buttons_title"),
+                    title = stringRes(R.string.dictate__floating_button_side_buttons_title),
+                    summary = if (sideButtons.isEmpty()) {
+                        stringRes(R.string.quick_action__noop)
+                    } else {
+                        sideButtons.map { stringRes(it.labelRes) }.joinToString()
+                    },
+                    onClick = { showSideButtonsDialog = true },
+                )
+
+                // What holding the button offers besides the prompts (issue #408). The hold is the only free
+                // gesture the bubble has (#357), so this menu is where anything that is not the microphone
+                // lives — each entry off by default, since for a Gboard + bubble user this menu is their only
+                // route to the prompts and nothing should join it unasked. One row rather than a switch each:
+                // these are the contents of a single list, and the summary is the list as it stands.
+                val menuActions = BubbleMenuAction.entries.filter { it.pref(prefs).collectAsState().value }
+                Preference(
+                    icon = Icons.Default.TouchApp,
+                    modifier = Modifier.settingsSearchAnchor("dictate__floating_button_menu_group"),
+                    title = stringRes(R.string.dictate__floating_button_menu_group),
+                    summary = if (menuActions.isEmpty()) {
+                        stringRes(R.string.quick_action__noop)
+                    } else {
+                        menuActions.map { stringRes(it.labelRes) }.joinToString()
+                    },
+                    onClick = { showMenuDialog = true },
+                )
+            }
+
+            PreferenceGroup(title = "After dictating") {
+                SwitchPreference(
+                    prefs.dictate.floatingButtonCopyToClipboard,
+                    icon = Icons.Default.ContentCopy,
+                    modifier = Modifier.settingsSearchAnchor("dictate__floating_button_copy_to_clipboard_title"),
+                    title = stringRes(R.string.dictate__floating_button_copy_to_clipboard_title),
+                    summaryOn = stringRes(R.string.dictate__floating_button_copy_to_clipboard_summary_on),
+                    summaryOff = stringRes(R.string.dictate__floating_button_copy_to_clipboard_summary_off),
+                )
+            }
         }
 
         if (showMenuDialog) {

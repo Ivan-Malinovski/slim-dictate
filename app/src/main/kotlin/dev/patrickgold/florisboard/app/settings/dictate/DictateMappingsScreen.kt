@@ -8,9 +8,32 @@
  *     http://www.apache.org/licenses/LICENSE-2.0
  */
 
+// Modified for Slim Dictate (see README.md).
+
 package dev.patrickgold.florisboard.app.settings.dictate
 
 import android.net.Uri
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
@@ -67,7 +90,7 @@ import org.florisboard.lib.compose.stringRes
  */
 @Composable
 fun DictateMappingsScreen() = FlorisScreen {
-    title = stringRes(R.string.dictate__mappings_title)
+    title = "Word replacements"
     // Show the keyboard-test field so find-and-replace rules can be tried out live (same as the other
     // dictate settings pages).
     previewFieldVisible = true
@@ -147,40 +170,153 @@ fun DictateMappingsScreen() = FlorisScreen {
     }
 
     content {
-        PreferenceGroup(title = stringRes(R.string.dictate__mappings_group)) {
-            if (mappings.items.isEmpty()) {
-                Preference(
-                    icon = Icons.Default.SwapHoriz,
-                    modifier = Modifier.settingsSearchAnchor("dictate__mappings_empty_title"),
-                    title = stringRes(R.string.dictate__mappings_empty_title),
-                    summary = stringRes(R.string.dictate__mappings_empty_summary),
-                    onClick = { editingIndex = -1 },
+        // --- Local addition: add a rule right here, no dialog; the list below is alphabetical ---------------
+        val colors = MaterialTheme.colorScheme
+        var newFrom by remember { mutableStateOf("") }
+        var newTo by remember { mutableStateOf("") }
+        var query by remember { mutableStateOf("") }
+        val toFocus = remember { FocusRequester() }
+        val keyboard = LocalSoftwareKeyboardController.current
+
+        fun addRule() {
+            val from = newFrom.trim()
+            if (from.isEmpty()) return
+            val same = mappings.items.indexOfFirst { it.from.equals(from, ignoreCase = true) }
+            // Saying the same thing again changes what it becomes instead of adding a second rule.
+            write(
+                if (same >= 0) mappings.set(same, mappings.items[same].copy(to = newTo.trim()))
+                else mappings.add(DictateMappings.Mapping(from = from, to = newTo.trim())),
+            )
+            newFrom = ""
+            newTo = ""
+            keyboard?.hide()
+        }
+
+        Card(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth(),
+            shape = RoundedCornerShape(28.dp),
+            colors = CardDefaults.cardColors(containerColor = colors.primaryContainer, contentColor = colors.onPrimaryContainer),
+        ) {
+            Column(modifier = Modifier.padding(20.dp)) {
+                Text("Add a replacement", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    "When the dictation contains the first, it is written as the second.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onPrimaryContainer.copy(alpha = 0.75f),
+                    modifier = Modifier.padding(top = 2.dp, bottom = 12.dp),
                 )
-            } else {
-                val wholeWord = stringRes(R.string.dictate__mappings_opt_wholeword)
-                val substring = stringRes(R.string.dictate__mappings_opt_substring)
-                val caseSensitive = stringRes(R.string.dictate__mappings_opt_casesensitive)
-                val caseInsensitive = stringRes(R.string.dictate__mappings_opt_caseinsensitive)
-                mappings.items.forEachIndexed { index, m ->
-                    Preference(
-                        icon = Icons.Default.SwapHoriz,
-                        title = "${m.from}  →  ${m.to.ifBlank { "∅" }}",
-                        summary = listOf(
-                            if (m.wholeWord) wholeWord else substring,
-                            if (m.matchCase) caseSensitive else caseInsensitive,
-                        ).joinToString(" · "),
-                        onClick = { editingIndex = index },
-                    )
+                OutlinedTextField(
+                    value = newFrom,
+                    onValueChange = { newFrom = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("Heard as") },
+                    placeholder = { Text("Next Cloud") },
+                    shape = RoundedCornerShape(16.dp),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next, capitalization = KeyboardCapitalization.None),
+                    keyboardActions = KeyboardActions(onNext = { toFocus.requestFocus() }),
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = newTo,
+                    onValueChange = { newTo = it },
+                    modifier = Modifier.fillMaxWidth().focusRequester(toFocus),
+                    singleLine = true,
+                    label = { Text("Write instead") },
+                    placeholder = { Text("Nextcloud") },
+                    shape = RoundedCornerShape(16.dp),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done, capitalization = KeyboardCapitalization.None),
+                    keyboardActions = KeyboardActions(onDone = { addRule() }),
+                )
+                Spacer(Modifier.height(12.dp))
+                Button(
+                    onClick = { addRule() },
+                    enabled = newFrom.isNotBlank(),
+                    modifier = Modifier.align(Alignment.End),
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Add")
                 }
             }
-
-            Preference(
-                icon = Icons.Default.Add,
-                modifier = Modifier.settingsSearchAnchor("dictate__mappings_add"),
-                title = stringRes(R.string.dictate__mappings_add),
-                onClick = { editingIndex = -1 },
-            )
         }
+
+        val rules = mappings.items
+        if (rules.isEmpty()) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                IconDisc(Icons.Default.SwapHoriz, container = colors.secondaryContainer, content = colors.onSecondaryContainer, size = 56)
+                Spacer(Modifier.height(12.dp))
+                Text("No replacements yet", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    "Add the first one above, for a name the speech model keeps spelling wrong.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+        } else {
+            SectionLabel("${rules.size} ${if (rules.size == 1) "rule" else "rules"}")
+            if (rules.size > 6) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth(),
+                    singleLine = true,
+                    placeholder = { Text("Search rules") },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                    shape = RoundedCornerShape(28.dp),
+                )
+            }
+            val q = query.trim()
+            // Alphabetical by what is heard, so a rule is easy to find. Only the display is sorted: the stored order is
+            // the order the rules run in, and the index here is the rule's real position in it.
+            rules.withIndex().sortedBy { it.value.from.lowercase() }
+                .filter { q.isEmpty() || it.value.from.contains(q, ignoreCase = true) || it.value.to.contains(q, ignoreCase = true) }
+                .forEach { (index, m) ->
+                    Card(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().clickable { editingIndex = index },
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(containerColor = colors.surfaceContainer),
+                    ) {
+                        Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text(m.from, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f, fill = false))
+                                Icon(
+                                    Icons.AutoMirrored.Filled.ArrowForward,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                    tint = colors.primary,
+                                )
+                                Text(
+                                    m.to.ifBlank { "(removed)" },
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (m.to.isBlank()) colors.onSurfaceVariant else colors.onSurface,
+                                    modifier = Modifier.weight(1f, fill = false),
+                                )
+                            }
+                            // Only what differs from the usual (whole word, any case) is worth a line.
+                            val notes = listOfNotNull(
+                                if (!m.wholeWord) stringRes(R.string.dictate__mappings_opt_substring) else null,
+                                if (m.matchCase) stringRes(R.string.dictate__mappings_opt_casesensitive) else null,
+                            )
+                            if (notes.isNotEmpty()) {
+                                Text(
+                                    notes.joinToString(" · "),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = 4.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+        }
+        Spacer(Modifier.height(16.dp))
 
         pendingImport?.let { report ->
             ImportMappingsDialog(

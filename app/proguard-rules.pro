@@ -1,3 +1,4 @@
+# Modified for Slim Dictate (see README.md).
 # Disable obfuscation (we use Proguard exclusively for optimization)
 -dontobfuscate
 
@@ -58,3 +59,6 @@
 # This is Firebase's own rule — ML Kit is built on the same component framework.
 -keep class * implements com.google.firebase.components.ComponentRegistrar { <init>(); }
 -keepnames class com.google.firebase.components.ComponentRegistrar
+
+# Play Billing is compile-only: the screen that used it is not reachable.
+-dontwarn com.android.billingclient.**

@@ -1,5 +1,6 @@
+<!-- Modified for Slim Dictate (see README.md). -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
-    <string name="app_name">Dictate</string>
+    <string name="app_name">Slim Dictate</string>
 
     <string name="key__phone_pause" comment="Label for the Pause key in the telephone keyboard layout">暫停</string>
     <string name="key__phone_wait" comment="Label for the Wait key in the telephone keyboard layout">等待</string>
@@ -1929,9 +1930,6 @@
     <!-- Strings for the Dictate AI voice features (panel, settings, onboarding). -->
 
     <!-- Dictate floating button / accessibility service (issue #88) -->
-    <string name="dictate__accessibility_service_label" comment="Name of the Dictate accessibility service, shown in the system accessibility settings list">Dictate 浮動按鈕</string>
-    <string name="dictate__accessibility_service_summary" comment="Short one-line summary of the accessibility service in the system settings">顯示浮動按鈕，把語音輸入到任何文字欄位。</string>
-    <string name="dictate__accessibility_service_description" comment="Full disclosure shown in the system accessibility settings explaining what the service does and why">Dictate 使用這項服務來驅動浮動語音輸入按鈕。啟用後，它會偵測任何應用程式中文字欄位是否取得焦點 —— 讓按鈕得以出現 —— 並把你轉錄出來的語音插入該欄位。Dictate 只會讀取取得焦點的欄位，以便把文字放在游標位置；它不會收集、儲存或分享其他畫面內容。</string>
     <string name="dictate__overlay_notification_channel" comment="Name of the notification channel for the floating-button recording notification">浮動語音輸入按鈕</string>
     <string name="dictate__overlay_notification_recording" comment="Text of the ongoing notification shown while the floating button is recording">錄音中 —— 點一下浮動按鈕即可轉錄</string>
     <string name="dictate__overlay_notification_working" comment="Text shown in the notification while the floating-button dictation is being transcribed">轉錄中…</string>

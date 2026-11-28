@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for Slim Dictate (see README.md). -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
-    <string name="app_name">Dictate</string>
+    <string name="app_name">Slim Dictate</string>
     <string name="key__phone_pause" comment="Label for the Pause key in the telephone keyboard layout">إيقاف مؤقت</string>
     <string name="key__phone_wait" comment="Label for the Wait key in the telephone keyboard layout">انتظر</string>
     <string name="key_popup__threedots_alt" comment="Content description for the three-dots icon in a key popup">أيقونة ثلاث نقاط. إذا كانت ظاهرة ، تشير إلى أنه يمكن استخدام المزيد من الأحرف إذا تم الضغط عليها لفترة أطول.</string>
@@ -1109,9 +1110,6 @@
     <string name="unit__percent__symbol">{v}٪</string>
     <string name="unit__display_pixel__symbol">{v} dp</string>
     <string name="unit__display_pixel_per_seconds__symbol">{v} dp/ث</string>
-    <string name="dictate__accessibility_service_label">زر Dictate العائم</string>
-    <string name="dictate__accessibility_service_summary">إظهار زر عائم للإملاء في أي حقل نصي.</string>
-    <string name="dictate__accessibility_service_description">يستخدم Dictate هذه الخدمة لتشغيل زر الإملاء العائم. عند تفعيلها، تكتشف متى يصبح حقل نصي في وضع التركيز في أي تطبيق — حتى يظهر الزر — وتُدرج كلامك المنسوخ في ذلك الحقل. لا يقرأ Dictate سوى الحقل المركَّز عليه لوضع نصك عند المؤشر؛ ولا يجمع أو يخزن أو يشارك أي محتوى آخر من الشاشة.</string>
     <string name="dictate__overlay_notification_channel">زر الإملاء العائم</string>
     <string name="dictate__overlay_notification_recording">جارٍ التسجيل — اضغط على الزر العائم للنسخ</string>
     <string name="dictate__overlay_notification_working">جارٍ النسخ…</string>

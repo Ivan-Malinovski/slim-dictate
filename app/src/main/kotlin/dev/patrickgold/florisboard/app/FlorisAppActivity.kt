@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+// Modified for Slim Dictate (see README.md).
+
 package dev.patrickgold.florisboard.app
 
 import android.content.Context
@@ -38,7 +40,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
@@ -178,7 +179,8 @@ class FlorisAppActivity : ComponentActivity() {
         val navController = rememberNavController()
         val previewFieldController = rememberPreviewFieldController()
 
-        val isImeSetUp by prefs.internal.isImeSetUp.collectAsState()
+        // Pill-only build: there is no keyboard to enable, so the keyboard setup flow never applies.
+        val isImeSetUp = true
 
         // The NavHost start destination is captured once: recomputing it when isImeSetUp later flips
         // would rebuild the graph and reset the back stack (which is why finishing setup used to drop
@@ -222,25 +224,7 @@ class FlorisAppActivity : ComponentActivity() {
                     )
                     PreviewKeyboardField(previewFieldController)
                 }
-                // Show the "What's new" surface once after an update (only when setup is complete, so
-                // it never competes with the onboarding flow). For the 5.0 milestone this is the
-                // full-screen tour; for other updates it stays the compact changelog dialog. The tour
-                // and dialog are mutually exclusive per update so they never both appear.
-                if (isImeSetUp) {
-                    val whatsNewContext = LocalContext.current
-                    // Every "What's new" tour the user hasn't seen yet (e.g. 4.x → 5.1 gets both 5.0 and
-                    // 5.1); empty means fall back to the compact changelog dialog for this update.
-                    val autoQueue = remember {
-                        AppVersionUtils.pendingTourVersions(
-                            whatsNewContext, prefs, WHATS_NEW_TOURS.map { it.version },
-                        )
-                    }
-                    if (autoQueue.isEmpty()) {
-                        ChangelogDialog()
-                    }
-                    // Always composed so Settings › About can re-open any tour; only auto-shows when queued.
-                    WhatsNewTour(autoQueue = autoQueue)
-                }
+                // Slim Dictate: no "What's new" tour or changelog popup (they promote upstream's paid services).
             }
         }
 

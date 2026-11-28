@@ -1,14 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for Slim Dictate (see README.md). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Permission needed to vibrate if the user has key press vibration enabled -->
     <uses-permission android:name="android.permission.VIBRATE"/>
     <uses-permission android:name="android.permission.INTERNET"/>
-    <!-- Buying credit packs for Dictate Cloud. The billing library declares this itself, but
-         stating it here keeps it visible: without it in the uploaded build, the Play Console
-         will not let in-app products be created at all. -->
-    <uses-permission android:name="com.android.vending.BILLING"/>
 
     <!-- Permission needed to record audio for Dictate voice transcription -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
@@ -73,19 +70,7 @@
         <!-- Allow app to be profiled for benchmarking and baseline profile generation -->
         <profileable android:shell="true"/>
 
-        <!-- IME service -->
-        <service
-            android:name="dev.patrickgold.florisboard.FlorisImeService"
-            android:label="@string/floris_app_name"
-            android:permission="android.permission.BIND_INPUT_METHOD"
-            android:directBootAware="true"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.view.InputMethod"/>
-            </intent-filter>
-            <meta-data android:name="android.view.im" android:resource="@xml/method"/>
-        </service>
-
+        
         <!-- Dictate floating-overlay accessibility service (issue #88): optional, user-enabled. Detects
              when a text field is focused in any app so the floating dictation button can appear, and
              injects the transcribed text into that field (no InputConnection available from an overlay).
@@ -104,52 +89,14 @@
                 android:resource="@xml/accessibility_service_config"/>
         </service>
 
-        <!-- Spellchecker service -->
-        <service
-            android:name="dev.patrickgold.florisboard.FlorisSpellCheckerService"
-            android:label="@string/floris_app_name"
-            android:permission="android.permission.BIND_TEXT_SERVICE"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.service.textservice.SpellCheckerService"/>
-            </intent-filter>
-            <meta-data android:name="android.view.textservice.scs" android:resource="@xml/spellchecker"/>
-        </service>
-
-        <!-- Wear OS Data Layer endpoint (#106): answers settings-sync requests from the watch app. -->
-        <service
-            android:name="dev.patrickgold.florisboard.dictate.wear.DictateWearService"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
-                <action android:name="com.google.android.gms.wearable.CHANNEL_EVENT" />
-                <data
-                    android:scheme="wear"
-                    android:host="*"
-                    android:pathPrefix="/dictate" />
-            </intent-filter>
-        </service>
-
-        <!-- Keeps the process from being frozen while it transcribes for the watch (issue #363). A short
-             service needs no permission beyond FOREGROUND_SERVICE and no Play Console declaration. -->
-        <service
-            android:name="dev.patrickgold.florisboard.dictate.wear.WearTetherService"
-            android:foregroundServiceType="shortService"
-            android:exported="false"/>
-
+        
+        
+        
         <!-- Keeps on-device model downloads running when the app is left (issue #207); shows an ongoing
              progress notification. Not exported: only started internally by LocalModelDownloads. -->
         <service
             android:name="dev.patrickgold.florisboard.dictate.provider.ModelDownloadService"
             android:foregroundServiceType="dataSync"
-            android:exported="false"/>
-
-        <!-- On-device translation (issue #424). Its own process, bound only while the translate bar is
-             open: the engine's 75–150 MB and any native crash stay out of the keyboard's process, and
-             the process ends when the bar closes. FlorisApplication skips its init there. -->
-        <service
-            android:name="dev.patrickgold.florisboard.dictate.translate.TranslationEngineService"
-            android:process=":translate"
             android:exported="false"/>
 
         <!-- System-wide voice input via the standard RecognitionService API (issue #67), like FUTO Voice
@@ -172,7 +119,7 @@
         <activity
             android:name="dev.patrickgold.florisboard.dictate.recognition.RecognitionActivity"
             android:exported="true"
-            android:label="@string/dictate__title"
+            android:label="@string/app_name_full"
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:excludeFromRecents="true"
             android:noHistory="true">
@@ -187,7 +134,7 @@
         <service
             android:name="dev.patrickgold.florisboard.dictate.recognition.DictateVoiceInputMethodService"
             android:exported="true"
-            android:label="@string/dictate__voice_ime_label"
+            android:label="@string/slim__voice_ime_label"
             android:permission="android.permission.BIND_INPUT_METHOD">
             <intent-filter>
                 <action android:name="android.view.InputMethod" />
@@ -212,25 +159,6 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="ui" android:host="florisboard" android:pathPrefix="/" />
-            </intent-filter>
-            <intent-filter android:label="Import Extension">
-                <action android:name="android.intent.action.VIEW"/>
-                <category android:name="android.intent.category.DEFAULT"/>
-                <data android:scheme="content"/>
-                <data android:mimeType="application/vnd.florisboard.extension+zip"/>
-                <data android:mimeType="application/octet-stream"/><!-- Firefox looking at you :eyes: -->
-            </intent-filter>
-            <!-- Sharing an extension keeps its own type only. octet-stream belongs on the VIEW
-                 filter above, where it earns its keep: a browser downloads a .flex and hands it over
-                 with no type at all. On SEND it earned nothing and cost something — Android has no
-                 type for .opus either, so every shared voice note offered "Import Extension" beside
-                 "Transcribe", and a share sheet that asks you to choose between two entries of the
-                 same app is a riddle. An extension that arrives typed still works, "Open with" still
-                 works, and the settings have their own import screen. -->
-            <intent-filter android:label="Import Extension">
-                <action android:name="android.intent.action.SEND"/>
-                <category android:name="android.intent.category.DEFAULT"/>
-                <data android:mimeType="application/vnd.florisboard.extension+zip"/>
             </intent-filter>
         </activity>
 
@@ -259,38 +187,8 @@
             android:configChanges="orientation|screenSize"
             android:theme="@style/CrashDialogTheme"/>
 
-        <!-- Copy to Clipboard Activity -->
-        <activity
-            android:name="dev.patrickgold.florisboard.ime.clipboard.FlorisCopyToClipboardActivity"
-            android:theme="@style/FlorisAppTheme.Transparent"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.SEND"/>
-                <category android:name="android.intent.category.DEFAULT"/>
-                <data android:mimeType="image/*"/>
-            </intent-filter>
-        </activity>
-
-        <!-- "Share → Dictate" for stickers (issue #280). Carries its own label because the clipboard
-             activity above already answers ACTION_SEND for images, and two identically named entries
-             in the share sheet would be a riddle rather than a choice. -->
-        <activity
-            android:name="dev.patrickgold.florisboard.dictate.sticker.StickerImportActivity"
-            android:label="@string/sticker__import_share_label"
-            android:theme="@style/FlorisAppTheme.Transparent"
-            android:excludeFromRecents="true"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.SEND"/>
-                <action android:name="android.intent.action.SEND_MULTIPLE"/>
-                <category android:name="android.intent.category.DEFAULT"/>
-                <data android:mimeType="image/png"/>
-                <data android:mimeType="image/webp"/>
-                <data android:mimeType="image/gif"/>
-                <data android:mimeType="image/jpeg"/>
-            </intent-filter>
-        </activity>
-
+        
+        
         <!-- Dictate File Transcription trampoline (long-press mic → system file picker) -->
         <!-- NB: no android:noHistory here – a noHistory activity is destroyed when the document
              picker comes to the foreground, so its OpenDocument result would never be delivered.
@@ -301,25 +199,7 @@
             android:excludeFromRecents="true"
             android:exported="false"/>
 
-        <!-- Scan text trampoline (issue #390): the keyboard cannot start an activity for a result, so
-             this one opens the system camera (or the photo picker) and leaves the image in the cache.
-             NB: no android:noHistory, for the same reason as the trampoline above – the camera coming
-             to the foreground would destroy it and its result would never arrive.
-             No CAMERA permission is declared anywhere in this manifest, and that is what makes the
-             feature possible: ACTION_IMAGE_CAPTURE is only gated on apps that declare it.
-             android:taskAffinity="" is load-bearing and was learned the hard way: without it this
-             activity joins the *settings app's* task, the camera stacks on top of that, and finishing
-             brings the settings app forward instead of the app the user was typing in. They never got
-             back to their field, and the scan was discarded for belonging to a different app. An empty
-             affinity gives it a throwaway task of its own, so finishing returns to whatever was in
-             front before. -->
-        <activity
-            android:name="dev.patrickgold.florisboard.dictate.scan.ScanCaptureActivity"
-            android:theme="@style/FlorisAppTheme.Transparent"
-            android:taskAffinity=""
-            android:excludeFromRecents="true"
-            android:exported="false"/>
-
+        
         <!-- "Share → Dictate" for a voice message (issue #301). The other half of the trampoline
              above: that one puts a file's text into the field you are typing in, this one answers
              the reverse — you are in Signal holding the audio and want to know what it says, with no
@@ -375,14 +255,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Clipboard Media File Provider -->
-        <provider
-            android:name="dev.patrickgold.florisboard.ime.clipboard.provider.ClipboardMediaProvider"
-            android:authorities="${applicationId}.provider.clipboard"
-            android:grantUriPermissions="true"
-            android:exported="false">
-        </provider>
-
+        
         <!-- Default file provider to share files from the "files" or "cache" dir -->
         <provider
             android:name="dev.patrickgold.florisboard.dictate.media.MediaFileProvider"

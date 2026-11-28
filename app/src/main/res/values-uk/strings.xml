@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for Slim Dictate (see README.md). -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
-    <string name="app_name">Dictate</string>
+    <string name="app_name">Slim Dictate</string>
     <string name="key__phone_pause" comment="Label for the Pause key in the telephone keyboard layout">Пауза</string>
     <string name="key__phone_wait" comment="Label for the Wait key in the telephone keyboard layout">Зачекайте</string>
     <string name="key_popup__threedots_alt" comment="Content description for the three-dots icon in a key popup">Значок трикрапки. Якщо видно, означає, що при довшому натисканні можна використати більше літер.</string>
@@ -1095,9 +1096,6 @@
     <string name="unit__percent__symbol">{v} %</string>
     <string name="unit__display_pixel__symbol">{v} dp</string>
     <string name="unit__display_pixel_per_seconds__symbol">{v} dp/с</string>
-    <string name="dictate__accessibility_service_label">Плаваюча кнопка Dictate</string>
-    <string name="dictate__accessibility_service_summary">Показувати плаваючу кнопку для диктування в будь-яке текстове поле.</string>
-    <string name="dictate__accessibility_service_description">Dictate використовує цю службу для плаваючої кнопки диктування. Коли її ввімкнено, вона визначає, що текстове поле отримало фокус у будь-якому застосунку — щоб кнопка могла з’явитися — і вставляє ваше розпізнане мовлення в це поле. Dictate читає лише поле у фокусі, щоб розмістити ваш текст біля курсора; вона не збирає, не зберігає та не передає інший вміст екрана.</string>
     <string name="dictate__overlay_notification_channel">Плаваюча кнопка диктування</string>
     <string name="dictate__overlay_notification_recording">Запис — торкніться плаваючої кнопки, щоб транскрибувати</string>
     <string name="dictate__overlay_notification_working">Транскрибування…</string>

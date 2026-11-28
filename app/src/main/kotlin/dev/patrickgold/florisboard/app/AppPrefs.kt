@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+// Modified for Slim Dictate (see README.md).
+
 package dev.patrickgold.florisboard.app
 
 import androidx.compose.runtime.Composable
@@ -587,6 +589,10 @@ abstract class FlorisPreferenceModel : PreferenceModel() {
         )
         // Visual style of the floating button: a compact ring (RING) or a bubble that expands into a pill
         // with a timer + live waveform while active (PILL). See DictateFloatingButtonDesign.
+        // Local addition: how see-through the idle pill is (percent; it is fully opaque while it is working).
+        val floatingButtonOpacity = int(key = "dictate__floating_button_opacity", default = 100)
+        // Local addition: the pill stays hidden until this time (epoch ms); 0 = not hidden.
+        val floatingButtonSnoozeUntil = long(key = "dictate__floating_button_snooze_until", default = 0L)
         val floatingButtonDesign = enum(
             key = "dictate__floating_button_design",
             default = DictateFloatingButtonDesign.PILL,
@@ -710,7 +716,8 @@ abstract class FlorisPreferenceModel : PreferenceModel() {
         // the selected provider has no realtime support. Default off.
         val realtimeTranscription = boolean(
             key = "dictate__realtime_transcription",
-            default = false,
+            // Local addition: live text while speaking (a caption by the pill; the field gets the finished text).
+            default = true,
         )
         // Whether the streaming transcript stays out of sight until the recording is stopped (issue #345).
         // The stream runs either way — this only decides whether its provisional words are typed into the
@@ -1092,14 +1099,42 @@ abstract class FlorisPreferenceModel : PreferenceModel() {
         // top of whatever style prompt (none/predefined/custom) is active.
         val customWords = string(
             key = "dictate__custom_words",
+            // Local addition: names that are rarely spelled right (matched by sound too, see jev/TermRepair).
             default = "",
         )
+        // --- Local addition: Jev in front of the LLM, plus spoken cancel/submit words. ---
+        val jevEnabled = boolean(key = "dictate__jev_enabled", default = true)
+        // Which version of the one-time LLM defaults (OpenRouter + Qwen + the fix-up prompt) has been written.
+        val jevDefaultsSeeded = int(key = "dictate__jev_defaults_seeded", default = 0)
+        // Jev deletes fillers/stutters word by word first; the LLM only runs if something else is still flagged.
+        val jevHybrid = boolean(key = "dictate__jev_hybrid", default = true)
+        val jevTermRepair = boolean(key = "dictate__jev_term_repair", default = true)
+        val jevTimes = boolean(key = "dictate__jev_times", default = true)
+        // Names and identifiers visible on screen join the custom words for the misheard-name fix. Local matching.
+        val jevScreenVocab = boolean(key = "dictate__jev_screen_vocab", default = true)
+        // A name Jev corrects to, seen on screen, several times is added to the custom words, so it works
+        // without the screen from then on. The tally is "term<TAB>count" lines.
+        val jevLearnWords = boolean(key = "dictate__jev_learn_words", default = true)
+        val jevLearnCounts = string(key = "dictate__jev_learn_counts", default = "")
+        // Blank: the OpenRouter account's key.
+        val jevApiKey = string(key = "dictate__jev_api_key", default = "")
+        val cancelWordEnabled = boolean(key = "dictate__cancel_word_enabled", default = true)
+        val cancelWords = string(key = "dictate__cancel_words", default = "cancel")
+        val submitWordEnabled = boolean(key = "dictate__submit_word_enabled", default = true)
+        val submitWord = string(key = "dictate__submit_word", default = "submit")
         // Custom mappings (issue #129): deterministic find-and-replace applied to the finished transcript
         // before it is inserted — exact and token-free, unlike the prompt-hint customWords above.
         val customMappings = custom(
             key = "dictate__custom_mappings",
             default = DictateMappings.Empty,
             serializer = DictateMappings.Serializer,
+        )
+        // Local addition: per-app Styles. A tone for the model and a layout (one sentence per line, no full
+        // stops) by foreground app, e.g. casual and line-broken in a messaging app. See dictate/styles/AppStyles.
+        val appStyles = custom(
+            key = "dictate__app_styles",
+            default = dev.patrickgold.florisboard.dictate.styles.AppStyles.Default,
+            serializer = dev.patrickgold.florisboard.dictate.styles.AppStyles.Serializer,
         )
         // Run the spoken-formatting-cues → Markdown pass automatically on every transcript.
         val autoFormattingEnabled = boolean(

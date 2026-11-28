@@ -8,6 +8,8 @@
  *     http://www.apache.org/licenses/LICENSE-2.0
  */
 
+// Modified for Slim Dictate (see README.md).
+
 package dev.patrickgold.florisboard.app.settings.dictate
 
 import android.content.ClipData
@@ -43,6 +45,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteOutline
@@ -720,6 +723,7 @@ private fun DetailDialog(
     }
     val playing = player.playing
     val progress = player.progress
+    var showSaveWords by remember { mutableStateOf(false) }
     fun stop() = player.stop()
     fun toggle() = player.toggle()
 
@@ -767,6 +771,13 @@ private fun DetailDialog(
                     }
                 }
             }
+            if (showSaveWords) {
+                SaveWordsDialog(
+                    text = entry.text,
+                    heardText = entry.originalText.takeIf { it.isNotEmpty() && it != entry.text },
+                    onDismiss = { showSaveWords = false },
+                )
+            }
             val meta = historyRowMeta(entry)
             if (meta.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
@@ -811,6 +822,14 @@ private fun DetailDialog(
                     Icon(
                         imageVector = Icons.Default.Share,
                         contentDescription = stringRes(R.string.dictate__stats_share),
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+                // Local addition: keep words from this dictation, as custom words or as replacements.
+                IconButton(onClick = { showSaveWords = true }, enabled = !entry.failed, modifier = Modifier.size(44.dp)) {
+                    Icon(
+                        imageVector = Icons.Default.BookmarkAdd,
+                        contentDescription = "Save words",
                         modifier = Modifier.size(24.dp),
                     )
                 }

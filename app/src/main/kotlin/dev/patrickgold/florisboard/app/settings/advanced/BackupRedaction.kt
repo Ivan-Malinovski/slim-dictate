@@ -8,6 +8,8 @@
  *     http://www.apache.org/licenses/LICENSE-2.0
  */
 
+// Modified for Slim Dictate (see README.md).
+
 package dev.patrickgold.florisboard.app.settings.advanced
 
 import dev.patrickgold.florisboard.dictate.provider.ProviderAccounts
@@ -59,6 +61,8 @@ object BackupRedaction {
         "gif__klipy_api_key",
         "dictate__api_key",
         "dictate__rewording_api_key",
+        // Slim Dictate: the separate OpenRouter key on the Jev screen.
+        "dictate__jev_api_key",
         // Not credentials, but they belong to the credential that is leaving. The nudge latch is keyed to
         // a Cloud account, and `DictateCloud.forget()` resets it for exactly this reason — the next account
         // must not inherit a low-credit warning it never earned. The KLIPY customer id is a stable

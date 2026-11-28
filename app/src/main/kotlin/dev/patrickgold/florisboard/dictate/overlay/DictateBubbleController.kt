@@ -8,6 +8,8 @@
  *     http://www.apache.org/licenses/LICENSE-2.0
  */
 
+// Modified for Slim Dictate (see README.md).
+
 package dev.patrickgold.florisboard.dictate.overlay
 
 import android.animation.Animator
@@ -76,6 +78,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -216,6 +219,82 @@ class DictateBubbleController(private val service: DictateAccessibilityService) 
 
     /** Idle auto-dim: shrinks/fades the bubble to a small dot after a while; restored on touch. */
     private var dimJob: Job? = null
+
+    // --- Local additions: opacity, and hiding the pill for a while -------------------------------------
+    private var baseAlpha = 1f
+    private val snoozeActive = MutableStateFlow(false)
+    private var snoozeUntilMs = 0L
+    private var snoozeJob: Job? = null
+    private var inSnoozeZone = false
+    private val snoozeUi by lazy { BubbleSnoozeUi(context, windowManager) { service.noteOwnWindowChange() } }
+
+    private fun idleNow() = DictateController.state.value is DictateController.UiState.Idle
+
+    /** How see-through the pill is right now: the setting at rest, a third of it dimmed, opaque while it works. */
+    private fun currentAlpha(): Float = when {
+        dimmed -> 0.45f * baseAlpha
+        idleNow() -> baseAlpha
+        else -> 1f
+    }
+
+    /**
+     * The fade is the *window's* alpha, never the view's. A view with alpha below 1 is drawn through an offscreen
+     * layer the size of the view, so the shadow that falls outside it is cut off: that is what happened to the
+     * button's shadow at every opacity under 100 % and while dimmed. The window's alpha is applied by the
+     * compositor to the whole surface, shadow and its padding included.
+     */
+    private var windowAlphaAnim: ValueAnimator? = null
+
+    private fun setWindowAlpha(target: Float, animate: Boolean, durationMs: Long = 200) {
+        val vlp = visualParams ?: return
+        val v = skin?.root ?: return
+        windowAlphaAnim?.cancel()
+        windowAlphaAnim = null
+        if (!visualAdded) {
+            vlp.alpha = target
+            return
+        }
+        if (kotlin.math.abs(vlp.alpha - target) < 0.01f) return
+        if (!animate) {
+            vlp.alpha = target
+            runCatching { windowManager.updateViewLayout(v, vlp) }
+            return
+        }
+        windowAlphaAnim = ValueAnimator.ofFloat(vlp.alpha, target).apply {
+            duration = durationMs
+            addUpdateListener {
+                vlp.alpha = it.animatedValue as Float
+                runCatching { windowManager.updateViewLayout(v, vlp) }
+            }
+            start()
+        }
+    }
+
+    /**
+     * Brings the window's alpha to what the state calls for. It runs after every state emission, which includes
+     * the one that has just started a fade in or out: it must leave a running fade alone, or it cancels the fade
+     * and snaps the pill back to full opacity (which is what made both animations jump).
+     */
+    private fun refreshAlpha() {
+        if (hiding || windowAlphaAnim?.isRunning == true) return
+        setWindowAlpha(currentAlpha(), animate = false)
+    }
+
+    private fun applySnooze(until: Long) {
+        snoozeJob?.cancel()
+        snoozeJob = null
+        snoozeUntilMs = until
+        val left = until - System.currentTimeMillis()
+        if (until > 0L && left > 0L) {
+            snoozeActive.value = true
+            snoozeJob = scope.launch {
+                delay(left)
+                prefs.dictate.floatingButtonSnoozeUntil.set(0L)
+            }
+        } else {
+            snoozeActive.value = false
+        }
+    }
     private var dimmed = false
     private var idleShownPrev = false
 
@@ -279,6 +358,13 @@ class DictateBubbleController(private val service: DictateAccessibilityService) 
             DictateController.segmentFlushCount.collect { count -> if (count > 0) pulseNext() }
         }
         scope.launch {
+            prefs.dictate.floatingButtonOpacity.asFlow().collect {
+                baseAlpha = it.coerceIn(20, 100) / 100f
+                refreshAlpha()
+            }
+        }
+        scope.launch { prefs.dictate.floatingButtonSnoozeUntil.asFlow().collect { applySnooze(it) } }
+        scope.launch {
             DictateAccessibilityService.foregroundPackage.collect { pkg -> onForegroundPackageChanged(pkg) }
         }
         scope.launch {
@@ -307,8 +393,10 @@ class DictateBubbleController(private val service: DictateAccessibilityService) 
                 DictateAccessibilityService.foregroundPackage,
                 prefs.dictate.floatingButtonAppScope.asFlow(),
                 prefs.dictate.floatingButtonApps.asFlow(),
-            ) { pkg, scope, apps ->
-                BubbleApps.allows(scope, apps.toSet(), pkg)
+                snoozeActive,
+            ) { pkg, scope, apps, snoozed ->
+                // A snooze that outlived its timer (the phone slept through it) is over at the next event.
+                BubbleApps.allows(scope, apps.toSet(), pkg) && !(snoozed && System.currentTimeMillis() < snoozeUntilMs)
             }
             combine(
                 emissions,
@@ -350,7 +438,9 @@ class DictateBubbleController(private val service: DictateAccessibilityService) 
                 // Read before this emission shows or hides the button: a failure ends what pinned it, so
                 // the button may be leaving with this very state (see [reportTerminalState]).
                 val wasShown = added
-                if (show) ensureShown() else hide()
+                // Local addition: no fade while the screen is off. A dark display draws no frames, so an animation
+                // never finishes there and the pill would stay up over the always-on display (#269).
+                if (show) ensureShown() else hideAnimated(animate = screenOn)
                 // The rewording menu is a window of its own and does not come down with hide(). Tied to the
                 // screen alone on purpose: taking it away whenever the bubble hides would be a different
                 // change, about focus, not about the screen. The app filter is the exception, and for the
@@ -384,6 +474,7 @@ class DictateBubbleController(private val service: DictateAccessibilityService) 
                 }
                 idleShownPrev = idleShown
                 prevState = state
+                refreshAlpha()
             }
         }
     }
@@ -395,6 +486,7 @@ class DictateBubbleController(private val service: DictateAccessibilityService) 
         cancelDim()
         snapAnim?.cancel()
         hidePromptMenu()
+        snoozeUi.hideAll()
         hide()
         skin?.destroy()
         service.stopMicForeground()
@@ -402,7 +494,32 @@ class DictateBubbleController(private val service: DictateAccessibilityService) 
 
     // --- Window add/remove -----------------------------------------------------------------------
 
-    private fun ensureShown() {
+    /** True from the moment the pill starts to fade out until its windows are really gone. */
+    private var hiding = false
+
+    /** Shrinks and grows about the button's wall-side edge, like the auto-dim does. */
+    private fun pivotTowardWall(view: View) {
+        val overhang = skin?.canvasOverhang ?: 0
+        view.pivotX = if (sideIsRight) (view.width - overhang).toFloat() else overhang.toFloat()
+        view.pivotY = view.height / 2f
+    }
+
+    private fun ensureShown(animate: Boolean = true) {
+        if (hiding) {
+            // Wanted again while it was still fading out: take it back instead of removing and re-adding it.
+            hiding = false
+            hideJob?.cancel()
+            hideJob = null
+            // Fully back: not dimmed, and the idle timer starts over (the collector below reschedules it).
+            dimmed = false
+            idleShownPrev = false
+            skin?.root?.let { v ->
+                v.animate().cancel()
+                v.scaleX = 1f
+                v.scaleY = 1f
+            }
+            setWindowAlpha(currentAlpha(), animate = true, durationMs = 120)
+        }
         if (added) return
         val view = rootView ?: createView().also { rootView = it }
         val visual = skin?.root ?: return
@@ -414,15 +531,69 @@ class DictateBubbleController(private val service: DictateAccessibilityService) 
             // The canvas first, so the touch window lands above it. Input would not care either way — the
             // canvas is untouchable — but the seam is easier to reason about with the invisible one on top.
             if (!visualAdded) {
+                // The canvas casts nothing itself; its Z only sizes the surface padding, and the shadow of the
+                // button falls downwards, so 6 dp left the bottom of it cut off. More room, no more shadow.
+                (visual as? android.view.ViewGroup)?.apply {
+                    clipChildren = false
+                    clipToPadding = false
+                    elevation = maxOf(elevation, sdpf(16f))
+                }
+                vlp.alpha = if (animate) 0f else currentAlpha()
                 windowManager.addView(visual, vlp)
                 visualAdded = true
             }
             windowManager.addView(view, lp)
             added = true
         }
+        if (animate && visualAdded) {
+            // Grows out of the wall while it fades in. Started after the first layout, when the pivot is known.
+            visual.post {
+                if (!visualAdded) return@post
+                pivotTowardWall(visual)
+                visual.scaleX = 0.6f
+                visual.scaleY = 0.6f
+                visual.animate().scaleX(1f).scaleY(1f).setDuration(220)
+                    .setInterpolator(DecelerateInterpolator()).start()
+            }
+            setWindowAlpha(currentAlpha(), animate = true, durationMs = 220)
+        }
+    }
+
+    /** Removes the pill for real once its fade is over. A timer, not an animation callback: see [hideAnimated]. */
+    private var hideJob: Job? = null
+
+    /**
+     * Fades and shrinks the pill away, then removes it for real, unless it was wanted again meanwhile.
+     *
+     * The removal is a timer of its own and never an animation's end action. `withEndAction` is dropped when
+     * another animation on the same view cancels the running one (the un-dim does exactly that), which left
+     * the pill up with [hiding] set for good, and a dark screen draws no frames at all, so nothing ever ends
+     * there. The animation is only cosmetic; [animate] is false when it cannot even be seen.
+     */
+    private fun hideAnimated(animate: Boolean = true) {
+        val v = skin?.root
+        if (hiding && animate) return
+        if (!animate || !added || !visualAdded || v == null) {
+            hide()
+            return
+        }
+        hiding = true
+        pivotTowardWall(v)
+        v.animate().scaleX(0.6f).scaleY(0.6f).setDuration(HIDE_FADE_MS).setInterpolator(LinearInterpolator()).start()
+        setWindowAlpha(0f, animate = true, durationMs = HIDE_FADE_MS)
+        hideJob?.cancel()
+        hideJob = scope.launch {
+            delay(HIDE_FADE_MS + 30)
+            if (hiding) hide()
+        }
     }
 
     private fun hide() {
+        hiding = false
+        hideJob?.cancel()
+        hideJob = null
+        windowAlphaAnim?.cancel()
+        windowAlphaAnim = null
         val view = rootView
         if (added && view != null) runCatching { windowManager.removeView(view) }
         added = false
@@ -1273,7 +1444,7 @@ class DictateBubbleController(private val service: DictateAccessibilityService) 
         undoView = null
         undoParams = null
         lastAppliedState = null // fresh skin starts blank; force the next applyState to paint it
-        if (wasShown) ensureShown()
+        if (wasShown) ensureShown(animate = false)
     }
 
     private fun createParams(): WindowManager.LayoutParams {
@@ -1367,24 +1538,52 @@ class DictateBubbleController(private val service: DictateAccessibilityService) 
                         setLeftX(left)
                         pushBubble()
                         positionSideButtons() // keep the buttons following the bubble
+                        // Dragged down to the bottom: offer to hide the pill for a while.
+                        if (idleNow()) {
+                            snoozeUi.showZone()
+                            val inZone = lp.y + v.height / 2 > screenHeight() - dp(SNOOZE_ZONE_DP)
+                            if (inZone != inSnoozeZone) {
+                                inSnoozeZone = inZone
+                                snoozeUi.setZoneActive(inZone)
+                                if (inZone) vibrateTap()
+                            }
+                        }
                     }
                     true
                 }
                 MotionEvent.ACTION_UP -> {
                     v.removeCallbacks(longPress)
+                    val droppedInZone = moved && inSnoozeZone && idleNow()
+                    snoozeUi.hideZone()
+                    inSnoozeZone = false
                     when {
                         longPressFired -> Unit // handled by the long-press (prompt menu)
                         !moved -> onTap()
+                        droppedInZone -> {
+                            // Back where it was picked up, and ask for how long.
+                            lp.y = startY
+                            setSide(startLeft + v.width / 2 >= screenWidth() / 2)
+                            setLeftX(startLeft)
+                            pushBubble()
+                            positionSideButtons()
+                            snoozeUi.showMenu { minutes ->
+                                scope.launch {
+                                    prefs.dictate.floatingButtonSnoozeUntil.set(System.currentTimeMillis() + minutes * 60_000L)
+                                }
+                            }
+                        }
                         // When snapping is off the bubble stays where it was dropped (already clamped within
                         // the screen by ACTION_MOVE); otherwise it animates to the nearer side edge.
                         prefs.dictate.floatingButtonSnapToEdge.get() -> snapToEdge()
                     }
-                    if (moved) rememberCurrentPosition()
+                    if (moved && !droppedInZone) rememberCurrentPosition()
                     scheduleDim() // restart the idle timer after the interaction
                     true
                 }
                 MotionEvent.ACTION_CANCEL -> {
                     v.removeCallbacks(longPress)
+                    snoozeUi.hideZone()
+                    inSnoozeZone = false
                     true
                 }
                 else -> false
@@ -1790,7 +1989,8 @@ class DictateBubbleController(private val service: DictateAccessibilityService) 
 
     /** Fades + shrinks the bubble to a small dot (or restores it), pivoting toward the anchored edge. */
     private fun applyDim(dim: Boolean) {
-        if (dimmed == dim) return
+        // Not while the pill is leaving: it would start a second animation on the view that is fading out.
+        if (dimmed == dim || hiding) return
         dimmed = dim
         val view = skin?.root ?: return
         // Shrink toward the wall the bubble is on, so the dimmed dot stays put instead of appearing to
@@ -1801,11 +2001,11 @@ class DictateBubbleController(private val service: DictateAccessibilityService) 
         view.pivotX = if (sideIsRight) (view.width - overhang).toFloat() else overhang.toFloat()
         view.pivotY = view.height / 2f
         view.animate()
-            .alpha(if (dim) 0.45f else 1f)
             .scaleX(if (dim) 0.5f else 1f)
             .scaleY(if (dim) 0.5f else 1f)
             .setDuration(200)
             .start()
+        setWindowAlpha(if (dim) 0.45f * baseAlpha else baseAlpha, animate = true)
         // Keep the undo button in step with the bubble: hide it while dimmed, restore it on wake.
         if (dim) hideUndo() else manageUndo(DictateController.state.value, added)
     }
@@ -3078,6 +3278,12 @@ class DictateBubbleController(private val service: DictateAccessibilityService) 
         private const val SUCCESS_HOLD_MS = 1700L
         private const val TICK_MS = 50L
         private const val AUTO_DIM_DELAY_MS = 3500L
+
+        /** The bottom strip of the screen where dropping the pill offers to hide it for a while. */
+        private const val SNOOZE_ZONE_DP = 110
+
+        /** How long the pill takes to fade out; the window is removed just after. */
+        private const val HIDE_FADE_MS = 170L
 
         /**
          * How far the bubble's visible shape parks from the screen edge, in dp. The wider of the two gaps

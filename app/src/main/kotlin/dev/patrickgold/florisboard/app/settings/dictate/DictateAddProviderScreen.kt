@@ -8,6 +8,8 @@
  *     http://www.apache.org/licenses/LICENSE-2.0
  */
 
+// Modified for Slim Dictate (see README.md).
+
 package dev.patrickgold.florisboard.app.settings.dictate
 
 import androidx.compose.foundation.horizontalScroll
@@ -85,7 +87,7 @@ fun DictateAddProviderScreen() = FlorisScreen {
         var editingId by remember { mutableStateOf<String?>(null) }
 
         val activeIds = setOf(transcriptionId, rewordingId)
-        val shown = ProviderRegistry.presets
+        val shown = ProviderListing.offered
             .filterNot { ProviderListing.isListed(it, accounts, activeIds, isInstalled) }
             .filter { ProviderListing.matches(it, query, filters) }
 

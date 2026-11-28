@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for Slim Dictate (see README.md). -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
-    <string name="app_name">Dictate</string>
+    <string name="app_name">Slim Dictate</string>
     <string name="key__phone_pause" comment="Label for the Pause key in the telephone keyboard layout">Duraklat</string>
     <string name="key__phone_wait" comment="Label for the Wait key in the telephone keyboard layout">Bekle</string>
     <string name="key_popup__threedots_alt" comment="Content description for the three-dots icon in a key popup">Üç nokta simgesi. Görünürse, daha uzun basıldığında daha fazla harfin kullanılabileceğini gösterir.</string>
@@ -1232,9 +1233,6 @@
     <string name="unit__percent__symbol">%{v}</string>
     <string name="unit__display_pixel__symbol">{v} dp</string>
     <string name="unit__display_pixel_per_seconds__symbol">{v} dp/sn</string>
-    <string name="dictate__accessibility_service_label">Dictate kayan düğmesi</string>
-    <string name="dictate__accessibility_service_summary">Herhangi bir metin alanına dikte etmek için kayan bir düğme göster.</string>
-    <string name="dictate__accessibility_service_description">Dictate, kayan dikte düğmesi için bu hizmeti kullanır. Etkinleştirildiğinde, herhangi bir uygulamada bir metin alanının odaklandığını algılar — böylece düğme görünebilir — ve yazıya dökülen konuşmanızı o alana ekler. Dictate metninizi imlece yerleştirmek için yalnızca odaklanılan alanı okur; başka hiçbir ekran içeriğini toplamaz, saklamaz veya paylaşmaz.</string>
     <string name="dictate__overlay_notification_channel">Kayan dikte düğmesi</string>
     <string name="dictate__overlay_notification_recording">Kaydediliyor — yazıya dökmek için kayan düğmeye dokunun</string>
     <string name="dictate__overlay_notification_working">Yazıya dökülüyor…</string>

@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+// Modified for Slim Dictate (see README.md).
+
 package dev.patrickgold.florisboard
 
 import android.app.Application
@@ -29,7 +31,6 @@ import dev.patrickgold.florisboard.app.FlorisPreferenceModel
 import dev.patrickgold.florisboard.app.FlorisPreferenceStore
 import dev.patrickgold.florisboard.app.PreferenceRecovery
 import dev.patrickgold.florisboard.dictate.data.prefs.DictateLegacyMigrator
-import dev.patrickgold.florisboard.dictate.wear.DictateWearPublisher
 import dev.patrickgold.florisboard.ime.clipboard.ClipboardManager
 import dev.patrickgold.florisboard.ime.core.SubtypeManager
 import dev.patrickgold.florisboard.ime.dictionary.DictionaryManager
@@ -107,7 +108,6 @@ class FlorisApplication : Application() {
 
             if (!UserManagerCompat.isUserUnlocked(this)) {
                 cacheDir?.deleteContentsRecursively()
-                extensionManager.value.init()
                 registerReceiver(BootComplete(), IntentFilter(Intent.ACTION_USER_UNLOCKED))
                 return
             }
@@ -165,14 +165,10 @@ class FlorisApplication : Application() {
             DictateLegacyMigrator.migrateFrenchPunctuationRuleIfNeeded()
             DictateLegacyMigrator.migrateDevanagariPunctuationRuleIfNeeded()
             DictateLegacyMigrator.reofferRateAndDonateIfNeeded()
+            runCatching { dev.patrickgold.florisboard.dictate.jev.JevDefaults.seed(this@FlorisApplication) }
             preferenceStoreLoaded.value = true
-            // Keep the Wear OS companion's settings snapshot fresh: re-publish whenever a watch-relevant
-            // phone setting changes (#106), so the watch reflects accent/provider/key/prompt automatically.
-            DictateWearPublisher.startPublishingOnChange(this@FlorisApplication, scope)
         }
-        extensionManager.value.init()
-        clipboardManager.value.initializeForContext(this)
-        DictionaryManager.init(this)
+        // Pill-only build: the keyboard's extension, clipboard and dictionary managers are not started.
     }
 
     private inner class BootComplete : BroadcastReceiver() {

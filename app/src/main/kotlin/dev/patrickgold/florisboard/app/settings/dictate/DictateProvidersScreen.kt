@@ -8,6 +8,8 @@
  *     http://www.apache.org/licenses/LICENSE-2.0
  */
 
+// Modified for Slim Dictate (see README.md).
+
 package dev.patrickgold.florisboard.app.settings.dictate
 
 import android.content.Context
@@ -246,7 +248,7 @@ fun DictateProvidersScreen() = FlorisScreen {
             // trailing info "i" on this row (same pattern as the Punctuation/Style prompt info).
             RewordingProviderPreference(
                 entries = buildList {
-                    ProviderRegistry.presets
+                    ProviderListing.offered
                         .filter { it.capabilities.chat }
                         .filter { ProviderListing.isPickable(it, accounts, activeRewordingId, isInstalled) }
                         .forEach { add(it.id to it.displayName) }
@@ -261,11 +263,11 @@ fun DictateProvidersScreen() = FlorisScreen {
             val noKey = stringRes(R.string.dictate__providers_status_no_key)
             val activeIds = setOfNotNull(activeTranscriptionId, activeRewordingId, effectiveFallbackId)
 
-            // The user's own providers only, with on-device and Dictate Cloud always among them (see
+            // The user's own providers only, with on-device always among them (see
             // [ProviderListing.isListed]); the other presets wait behind "Add a provider" at the end.
             // On-device first, above the cloud providers like OpenAI (issue #228); the rest keep their
             // registry display order (sortedByDescending is stable).
-            val orderedPresets = ProviderRegistry.presets
+            val orderedPresets = ProviderListing.offered
                 .filter { ProviderListing.isListed(it, accounts, activeIds, isInstalled) }
                 .sortedByDescending { it.transcriptionApi == TranscriptionApi.LOCAL_ONDEVICE }
             fun roles(id: String): (@Composable () -> Unit)? =
@@ -274,29 +276,7 @@ fun DictateProvidersScreen() = FlorisScreen {
                 } else {
                     null
                 }
-            val cloudAccount = accounts.getOrEmpty(ProviderRegistry.CLOUD.id)
-            val cloudNoCredit = stringRes(R.string.dictate__cloud_row_summary_none)
-            val cloudBalance = stringRes(
-                R.string.dictate__cloud_row_summary_balance,
-                "minutes" to (cloudAccount.balanceSeconds.coerceAtLeast(0) / 60).toString(),
-            )
-
             orderedPresets.forEach { preset ->
-                // Dictate Cloud has no API key to type in — it has a balance, packs and a recovery
-                // code — so its row opens its own screen instead of the credential editor.
-                if (preset.id == ProviderRegistry.CLOUD.id) {
-                    Preference(
-                        // The service's own mark, like every other provider in this list — a
-                        // generic cloud here is what the app uses for "an endpoint with no logo".
-                        icon = providerIcon(preset.id),
-                        modifier = Modifier.settingsSearchAnchor("dictate__cloud_title"),
-                        title = preset.displayName,
-                        summary = if (cloudAccount.hasWallet) cloudBalance else cloudNoCredit,
-                        trailing = roles(preset.id),
-                        onClick = { navController.navigate(Routes.Settings.DictateCloud) },
-                    )
-                    return@forEach
-                }
                 val account = accounts[preset.id]
                 Preference(
                     icon = providerIcon(preset.id),

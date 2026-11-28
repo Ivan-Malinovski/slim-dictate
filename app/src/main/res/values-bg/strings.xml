@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for Slim Dictate (see README.md). -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
-    <string name="app_name">Dictate</string>
+    <string name="app_name">Slim Dictate</string>
     <string name="key__phone_pause" comment="Label for the Pause key in the telephone keyboard layout">Пауза</string>
     <string name="key__phone_wait" comment="Label for the Wait key in the telephone keyboard layout">Изчакване</string>
     <string name="key_popup__threedots_alt" comment="Content description for the three-dots icon in a key popup">Икона с многоточие. Ако е видима, означава, че при задържане могат да бъдат използвани повече букви.</string>
@@ -1252,9 +1253,6 @@
     <string name="unit__percent__symbol">{v}%</string>
     <string name="unit__display_pixel__symbol">{v} dp</string>
     <string name="unit__display_pixel_per_seconds__symbol">{v} dp/с</string>
-    <string name="dictate__accessibility_service_label">Плаващ бутон на Dictate</string>
-    <string name="dictate__accessibility_service_summary">Показвай плаващ бутон за диктуване във всяко текстово поле.</string>
-    <string name="dictate__accessibility_service_description">Dictate използва тази услуга за плаващия бутон за диктуване. Когато е включена, тя разпознава кога текстово поле е на фокус в което и да е приложение — за да може бутонът да се появи — и вмъква разпознатата реч в това поле. Dictate чете само фокусираното поле, за да постави текста при курсора; не събира, не съхранява и не споделя друго съдържание от екрана.</string>
     <string name="dictate__overlay_notification_channel">Плаващ бутон за диктуване</string>
     <string name="dictate__overlay_notification_recording">Записване — докоснете плаващия бутон, за да транскрибирате</string>
     <string name="dictate__overlay_notification_working">Транскрибиране…</string>

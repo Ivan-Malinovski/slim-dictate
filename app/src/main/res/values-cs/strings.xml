@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for Slim Dictate (see README.md). -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
-    <string name="app_name">Dictate</string>
+    <string name="app_name">Slim Dictate</string>
     <string name="key__phone_pause" comment="Label for the Pause key in the telephone keyboard layout">Pauza</string>
     <string name="key__phone_wait" comment="Label for the Wait key in the telephone keyboard layout">Počkat</string>
     <string name="key_popup__threedots_alt" comment="Content description for the three-dots icon in a key popup">Tří-tečková ikona. Pokud je viditelná, tak se po delším podržení nabídne více písmen.</string>
@@ -1266,9 +1267,6 @@
     <string name="unit__percent__symbol">{v} %</string>
     <string name="unit__display_pixel__symbol">{v} dp</string>
     <string name="unit__display_pixel_per_seconds__symbol">{v} dp/s</string>
-    <string name="dictate__accessibility_service_label">Plovoucí tlačítko Dictate</string>
-    <string name="dictate__accessibility_service_summary">Zobrazit plovoucí tlačítko pro diktování do libovolného textového pole.</string>
-    <string name="dictate__accessibility_service_description">Dictate používá tuto službu pro plovoucí tlačítko diktování. Když je zapnutá, rozpozná, že je textové pole zaměřené v jakékoli aplikaci — aby se tlačítko mohlo zobrazit — a vloží přepsanou řeč do tohoto pole. Dictate čte pouze zaměřené pole, aby umístil text na pozici kurzoru; nesbírá, neukládá ani nesdílí žádný jiný obsah obrazovky.</string>
     <string name="dictate__overlay_notification_channel">Plovoucí tlačítko diktování</string>
     <string name="dictate__overlay_notification_recording">Nahrávání — klepnutím na plovoucí tlačítko přepíšete</string>
     <string name="dictate__overlay_notification_working">Přepis…</string>

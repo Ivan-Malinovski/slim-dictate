@@ -8,6 +8,8 @@
  *     http://www.apache.org/licenses/LICENSE-2.0
  */
 
+// Modified for Slim Dictate (see README.md).
+
 package dev.patrickgold.florisboard.app.settings.dictate
 
 import android.content.Context
@@ -229,7 +231,7 @@ private fun DictateFloatingButtonAppScope.labelRes(): Int = when (this) {
 }
 
 /** One row of the picker. [icon] is null when the system will not hand one over. */
-private data class InstalledApp(
+internal data class InstalledApp(
     val pkg: String,
     val label: String,
     val icon: Drawable?,
@@ -244,7 +246,7 @@ private data class InstalledApp(
  * a keyboard asking to enumerate the phone is exactly the thing this feature exists to avoid. A package
  * we are not allowed to resolve still gets a row, labelled by its package name.
  */
-private fun loadInstalledApps(context: Context, extraPackages: Set<String>): List<InstalledApp> {
+internal fun loadInstalledApps(context: Context, extraPackages: Set<String>): List<InstalledApp> {
     val pm = context.packageManager
     val found = LinkedHashMap<String, InstalledApp>()
     val intents = listOf(

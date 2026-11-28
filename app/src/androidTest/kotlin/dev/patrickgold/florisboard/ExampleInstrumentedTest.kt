@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+// Modified for Slim Dictate (see README.md).
+
 package dev.patrickgold.florisboard
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -35,6 +37,6 @@ class ExampleInstrumentedTest {
         val appContext = InstrumentationRegistry.getInstrumentation().targetContext
         // The fork's applicationId, not the upstream namespace — the stock assertion has been failing
         // since this became Dictate. Debug builds carry the ".debug" suffix.
-        assertEquals("net.devemperor.dictate", appContext.packageName.removeSuffix(".debug"))
+        assertEquals("slimdictate.malinov.ski", appContext.packageName.removeSuffix(".debug"))
     }
 }

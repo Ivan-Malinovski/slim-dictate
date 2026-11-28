@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+// Modified for Slim Dictate (see README.md).
+
 package dev.patrickgold.florisboard.app
 
 import androidx.compose.animation.AnimatedContentScope
@@ -53,7 +55,6 @@ import dev.patrickgold.florisboard.app.settings.HomeScreen
 import dev.patrickgold.florisboard.app.settings.search.SettingsSearchScreen
 import dev.patrickgold.florisboard.app.settings.about.AboutScreen
 import dev.patrickgold.florisboard.app.settings.about.DataAttributionsScreen
-import dev.patrickgold.florisboard.app.settings.about.MoreAppsScreen
 import dev.patrickgold.florisboard.app.settings.about.ProjectLicenseScreen
 import dev.patrickgold.florisboard.app.settings.about.ThirdPartyLicensesScreen
 import dev.patrickgold.florisboard.app.settings.advanced.BackupScreen
@@ -62,12 +63,11 @@ import dev.patrickgold.florisboard.app.settings.advanced.PhysicalKeyboardScreen
 import dev.patrickgold.florisboard.app.settings.advanced.RestoreScreen
 import dev.patrickgold.florisboard.app.settings.clipboard.ClipboardScreen
 import dev.patrickgold.florisboard.app.settings.dictate.DictateLanguagesScreen
+import dev.patrickgold.florisboard.app.settings.dictate.DictateCustomWordsScreen
 import dev.patrickgold.florisboard.app.settings.dictate.DictateMappingsScreen
-import dev.patrickgold.florisboard.app.settings.dictate.DictateCloudScreen
 import dev.patrickgold.florisboard.app.settings.dictate.DictateAddProviderScreen
 import dev.patrickgold.florisboard.app.settings.dictate.DictateProvidersScreen
 import dev.patrickgold.florisboard.app.settings.dictate.DictateProxyScreen
-import dev.patrickgold.florisboard.app.settings.dictate.DictateWearScreen
 import dev.patrickgold.florisboard.app.settings.dictate.DictatePromptLibraryScreen
 import dev.patrickgold.florisboard.app.settings.dictate.DictatePromptsScreen
 import dev.patrickgold.florisboard.app.settings.dictate.DictateFloatingButtonAppsScreen
@@ -76,6 +76,9 @@ import dev.patrickgold.florisboard.app.settings.dictate.DictateFormattingScreen
 import dev.patrickgold.florisboard.app.settings.dictate.DictateLayoutScreen
 import dev.patrickgold.florisboard.app.settings.dictate.DictateOutputScreen
 import dev.patrickgold.florisboard.app.settings.dictate.DictateRecordingScreen
+import dev.patrickgold.florisboard.app.settings.dictate.DictateJevScreen
+import dev.patrickgold.florisboard.app.settings.dictate.DictateStyleEditScreen
+import dev.patrickgold.florisboard.app.settings.dictate.DictateStylesScreen
 import dev.patrickgold.florisboard.app.settings.dictate.DictateRewordingScreen
 import dev.patrickgold.florisboard.app.settings.dictate.DictateScreen
 import dev.patrickgold.florisboard.app.settings.dictate.DictateHistoryScreen
@@ -158,6 +161,10 @@ object Routes {
         object DictateMappings
 
         @Serializable
+        @Deeplink("settings/dictate/custom-words")
+        object DictateCustomWords
+
+        @Serializable
         @Deeplink("settings/dictate/cloud")
         object DictateCloud
 
@@ -166,8 +173,16 @@ object Routes {
         object DictateProxy
 
         @Serializable
-        @Deeplink("settings/dictate/wear")
-        object DictateWear
+        @Deeplink("settings/dictate/jev")
+        object DictateJev
+
+        @Serializable
+        @Deeplink("settings/dictate/styles")
+        object DictateStyles
+
+        @Serializable
+        @Deeplink("settings/dictate/styles/edit")
+        data class DictateStyleEdit(val index: Int = -1)
 
         @Serializable
         @Deeplink("settings/dictate/rewording")
@@ -410,9 +425,13 @@ object Routes {
             composableWithDeepLink(Settings.DictateProviders::class) { DictateProvidersScreen() }
             composableWithDeepLink(Settings.DictateProvidersAdd::class) { DictateAddProviderScreen() }
             composableWithDeepLink(Settings.DictateMappings::class) { DictateMappingsScreen() }
-            composableWithDeepLink(Settings.DictateCloud::class) { DictateCloudScreen() }
+            composableWithDeepLink(Settings.DictateCustomWords::class) { DictateCustomWordsScreen() }
             composableWithDeepLink(Settings.DictateProxy::class) { DictateProxyScreen() }
-            composableWithDeepLink(Settings.DictateWear::class) { DictateWearScreen() }
+            composableWithDeepLink(Settings.DictateJev::class) { DictateJevScreen() }
+            composableWithDeepLink(Settings.DictateStyles::class) { DictateStylesScreen() }
+            composableWithDeepLink(Settings.DictateStyleEdit::class) { navBackStack ->
+                DictateStyleEditScreen(index = navBackStack.toRoute<Settings.DictateStyleEdit>().index)
+            }
             composableWithDeepLink(Settings.DictateRewording::class) { DictateRewordingScreen() }
             composableWithDeepLink(Settings.DictateFormatting::class) { DictateFormattingScreen() }
             composableWithDeepLink(Settings.DictateRecording::class) { DictateRecordingScreen() }
@@ -477,7 +496,6 @@ object Routes {
             composableWithDeepLink(Settings.ProjectLicense::class) { ProjectLicenseScreen() }
             composableWithDeepLink(Settings.ThirdPartyLicenses::class) { ThirdPartyLicensesScreen() }
             composableWithDeepLink(Settings.DataAttributions::class) { DataAttributionsScreen() }
-            composableWithDeepLink(Settings.MoreApps::class) { MoreAppsScreen() }
             composableWithDeepLink(Settings.Translation::class) { TranslationScreen() }
 
             composableWithDeepLink(Devtools.Home::class) { DevtoolsScreen() }

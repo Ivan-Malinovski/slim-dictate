@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for Slim Dictate (see README.md). -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
-    <string name="app_name">Dictate</string>
+    <string name="app_name">Slim Dictate</string>
     <string name="key__phone_pause" comment="Label for the Pause key in the telephone keyboard layout">一時停止</string>
     <string name="key__phone_wait" comment="Label for the Wait key in the telephone keyboard layout">待機</string>
     <string name="key_popup__threedots_alt" comment="Content description for the three-dots icon in a key popup">3点リーダーアイコン。表示されている場合、長押しで他の文字が利用できることを示します。</string>
@@ -1185,9 +1186,6 @@
     <string name="unit__percent__symbol">{v}%</string>
     <string name="unit__display_pixel__symbol">{v} dp</string>
     <string name="unit__display_pixel_per_seconds__symbol">{v} dp/秒</string>
-    <string name="dictate__accessibility_service_label">Dictate のフローティングボタン</string>
-    <string name="dictate__accessibility_service_summary">任意のテキスト欄に音声入力するためのフローティングボタンを表示します。</string>
-    <string name="dictate__accessibility_service_description">Dictate はフローティング音声入力ボタンにこのサービスを使用します。有効にすると、任意のアプリでテキスト欄がフォーカスされたことを検出し（ボタンを表示できるように）、文字起こしした音声をその欄に挿入します。Dictate はカーソル位置にテキストを配置するためにフォーカス中の欄のみを読み取り、その他の画面の内容を収集・保存・共有することはありません。</string>
     <string name="dictate__overlay_notification_channel">フローティング音声入力ボタン</string>
     <string name="dictate__overlay_notification_recording">録音中 — フローティングボタンをタップして文字起こし</string>
     <string name="dictate__overlay_notification_working">文字起こし中…</string>

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for Slim Dictate (see README.md). -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
-    <string name="app_name">Dictate</string>
+    <string name="app_name">Slim Dictate</string>
     <string name="key__phone_pause" comment="Label for the Pause key in the telephone keyboard layout">Szünet</string>
     <string name="key__phone_wait" comment="Label for the Wait key in the telephone keyboard layout">Várakozás</string>
     <string name="key_popup__threedots_alt" comment="Content description for the three-dots icon in a key popup">Hárompontos ikon. Ha látható, azt jelzi, hogy több betű használható, ha hosszabb ideig megnyomja.</string>
@@ -1248,9 +1249,6 @@
     <string name="unit__percent__symbol">{v}%</string>
     <string name="unit__display_pixel__symbol">{v} dp</string>
     <string name="unit__display_pixel_per_seconds__symbol">{v} dp/mp</string>
-    <string name="dictate__accessibility_service_label">Dictate lebegő gomb</string>
-    <string name="dictate__accessibility_service_summary">Lebegő gomb megjelenítése, hogy bármely szövegmezőbe diktálhass.</string>
-    <string name="dictate__accessibility_service_description">A Dictate ezt a szolgáltatást használja a lebegő diktálógombhoz. Ha be van kapcsolva, érzékeli, amikor egy szövegmező fókuszba kerül bármely alkalmazásban — hogy a gomb megjelenhessen —, és beszúrja a leírt beszédet abba a mezőbe. A Dictate csak a fókuszban lévő mezőt olvassa, hogy a szöveget a kurzorhoz helyezze; nem gyűjt, nem tárol és nem oszt meg más képernyőtartalmat.</string>
     <string name="dictate__overlay_notification_channel">Lebegő diktálógomb</string>
     <string name="dictate__overlay_notification_recording">Felvétel — koppints a lebegő gombra az átíráshoz</string>
     <string name="dictate__overlay_notification_working">Átírás…</string>

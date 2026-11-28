@@ -8,6 +8,8 @@
  *     http://www.apache.org/licenses/LICENSE-2.0
  */
 
+// Modified for Slim Dictate (see README.md).
+
 package dev.patrickgold.florisboard.dictate.provider
 
 /**
@@ -28,7 +30,10 @@ object ProviderListing {
      * else. Dictate Cloud is bought inside the app and the on-device engine needs only a download, so
      * hiding them until they were set up would hide them from exactly the people they are for.
      */
-    val pinnedIds: Set<String> = setOf(ProviderRegistry.LOCAL.id, ProviderRegistry.CLOUD.id)
+    val pinnedIds: Set<String> = setOf(ProviderRegistry.LOCAL.id)
+
+    /** The presets the app offers. Slim Dictate leaves out Dictate Cloud, upstream's paid credit service. */
+    val offered: List<ProviderPreset> = ProviderRegistry.presets.filter { it.id != ProviderRegistry.CLOUD.id }
 
     /**
      * Whether [preset] can be used right now.
@@ -94,7 +99,7 @@ object ProviderListing {
         selectedId: String,
         isModelInstalled: (String) -> Boolean,
     ): List<Pair<String, String>> = buildList {
-        ProviderRegistry.presets
+        offered
             // Asked of the account's own address: SiliconFlow transcribes in China, not International.
             .filter { ProviderRegistry.transcribesAt(it, accounts[it.id]?.customBaseUrl.orEmpty()) }
             .filter { isPickable(it, accounts, selectedId, isModelInstalled) }

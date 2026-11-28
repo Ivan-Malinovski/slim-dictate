@@ -8,6 +8,8 @@
  *     http://www.apache.org/licenses/LICENSE-2.0
  */
 
+// Modified for Slim Dictate (see README.md).
+
 package dev.patrickgold.florisboard.app.settings.dictate
 
 import androidx.compose.foundation.layout.Box
@@ -15,6 +17,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.Output
 import androidx.compose.material.icons.filled.Adjust
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Segment
@@ -55,6 +60,7 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.ModelTraining
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Spellcheck
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.Vibration
@@ -116,7 +122,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun DictateScreen() = FlorisScreen {
     title = stringRes(R.string.dictate__title)
-    previewFieldVisible = true
+    previewFieldVisible = false
     iconSpaceReserved = true
 
     val prefs by FlorisPreferenceStore
@@ -138,58 +144,65 @@ fun DictateScreen() = FlorisScreen {
             providerDisplayName(rewordingProviderId, accounts)
         }
 
-        Preference(
-            icon = Icons.Default.Insights,
-            modifier = Modifier.settingsSearchAnchor("dictate__stats_title"),
-            title = stringRes(R.string.dictate__stats_title),
-            summary = stringRes(R.string.dictate__stats_menu_summary),
-            onClick = { navController.navigate(Routes.Settings.DictateStats) },
-        )
-        Preference(
-            icon = Icons.Default.History,
-            modifier = Modifier.settingsSearchAnchor("dictate__history_title"),
-            title = stringRes(R.string.dictate__history_title),
-            summary = stringRes(R.string.dictate__history_menu_summary),
-            onClick = { navController.navigate(Routes.Settings.DictateHistory) },
-        )
+        // Local addition: grouped by what it is for, with the things used most first. The flat list of twelve
+        // rows hid word replacements two levels down; they and the other word tools now lead.
+        val mappings by prefs.dictate.customMappings.collectAsState()
+        val styles by prefs.dictate.appStyles.collectAsState()
+        val customWordsRaw by prefs.dictate.customWords.collectAsState()
+        val jevOn by prefs.dictate.jevEnabled.collectAsState()
 
-        // "Transcribe a file" (issue #301): the same screen a share lands on, reached from inside.
-        // Deliberately the system picker rather than a browser of our own — SAF is better at it than
-        // we would ever be, and it reopens where it was last used, which was the actual request in
-        // discussion #300 (a folder of Signal voice messages).
-        val importContext = LocalContext.current
-        val importPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            if (uri != null) importContext.startActivity(TranscribeShareActivity.intentFor(importContext, uri))
+        PreferenceGroup(title = "Words & cleanup") {
+            Preference(
+                icon = Icons.Default.SwapHoriz,
+                modifier = Modifier.settingsSearchAnchor("dictate__mappings_title"),
+                title = "Word replacements",
+                summary = mappings.items.size.let {
+                    if (it == 0) "Fix words the model keeps getting wrong" else "$it ${if (it == 1) "rule" else "rules"}, applied to every dictation"
+                },
+                onClick = { navController.navigate(Routes.Settings.DictateMappings) },
+            )
+            Preference(
+                icon = Icons.Default.MenuBook,
+                modifier = Modifier.settingsSearchAnchor("dictate__custom_words_title"),
+                title = "Custom words",
+                summary = wordCount(customWordsRaw).let {
+                    if (it == 0) "Names and terms to spell right" else "$it ${if (it == 1) "word" else "words"}"
+                },
+                onClick = { navController.navigate(Routes.Settings.DictateCustomWords) },
+            )
+            Preference(
+                icon = Icons.Default.Spellcheck,
+                modifier = Modifier.settingsSearchAnchor("dictate__formatting_title"),
+                title = "Punctuation & style",
+                summary = "The style prompt that shapes punctuation",
+                onClick = { navController.navigate(Routes.Settings.DictateFormatting) },
+            )
+            Preference(
+                icon = Icons.Default.Palette,
+                title = "Styles per app",
+                summary = styles.items.count { it.enabled }.let {
+                    if (it == 0) "Casual in chats, formal in mail: how a dictation reads by app"
+                    else "$it ${if (it == 1) "style" else "styles"} on, by app"
+                },
+                onClick = { navController.navigate(Routes.Settings.DictateStyles) },
+            )
+            Preference(
+                icon = Icons.Default.Tune,
+                title = "Jev & spoken words",
+                summary = if (jevOn) "Cleanup on · misheard names, clock times, cancel and submit words" else "Cleanup off",
+                onClick = { navController.navigate(Routes.Settings.DictateJev) },
+            )
+            Preference(
+                icon = Icons.Default.AutoAwesome,
+                modifier = Modifier.settingsSearchAnchor("dictate__rewording_title"),
+                title = stringRes(R.string.dictate__rewording_title),
+                summary = stringRes(
+                    if (rewordingEnabled) R.string.dictate__rewording_summary_on
+                    else R.string.dictate__rewording_summary_off,
+                ),
+                onClick = { navController.navigate(Routes.Settings.DictateRewording) },
+            )
         }
-        Preference(
-            icon = Icons.Default.AudioFile,
-            modifier = Modifier.settingsSearchAnchor("dictate__import_menu"),
-            title = stringRes(R.string.dictate__import_menu),
-            summary = stringRes(R.string.dictate__import_menu_summary),
-            onClick = { importPicker.launch(TranscribeShareActivity.MIME_TYPES) },
-        )
-
-        // Hub: each row opens a dedicated sub-screen (issue #153), keeping this landing page short and
-        // scannable instead of one long list of every setting.
-        //
-        // Who dictates and in which language comes first: those two are what somebody sets up once and
-        // then changes when something is wrong, while the layout is a matter of taste that most people
-        // never touch.
-        Preference(
-            icon = Icons.Default.Cloud,
-            modifier = Modifier.settingsSearchAnchor("dictate__providers_title"),
-            title = stringRes(R.string.dictate__providers_title),
-            summary = if (rewordingEnabled && transcriptionName != rewordingName) {
-                stringRes(
-                    R.string.dictate__providers_summary_both,
-                    "transcription" to transcriptionName,
-                    "rewording" to rewordingName,
-                )
-            } else {
-                stringRes(R.string.dictate__providers_summary, "provider" to transcriptionName)
-            },
-            onClick = { navController.navigate(Routes.Settings.DictateProviders) },
-        )
 
         val selectionRaw by prefs.dictate.inputLanguages.collectAsState()
         val detectLabel = stringRes(R.string.dictate__language_detect)
@@ -198,76 +211,91 @@ fun DictateScreen() = FlorisScreen {
                 if (it.code == DictateLanguages.DETECT) detectLabel else it.displayName()
             }
         }
-        Preference(
-            icon = Icons.Default.Translate,
-            modifier = Modifier.settingsSearchAnchor("dictate__languages_title"),
-            title = stringRes(R.string.dictate__languages_title),
-            summary = languagesSummary,
-            onClick = { navController.navigate(Routes.Settings.DictateLanguages) },
-        )
+        val pillOn by prefs.dictate.floatingButtonEnabled.collectAsState()
+        val pillSnoozeUntil by prefs.dictate.floatingButtonSnoozeUntil.collectAsState()
+        PreferenceGroup(title = "Dictation") {
+            Preference(
+                icon = Icons.Default.Adjust,
+                modifier = Modifier.settingsSearchAnchor("dictate__floating_button_enable_title"),
+                title = "Floating pill",
+                summary = when {
+                    !pillOn -> "Off"
+                    pillSnoozeUntil > System.currentTimeMillis() ->
+                        "Hidden until " + java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT)
+                            .format(java.util.Date(pillSnoozeUntil))
+                    else -> "On \u00b7 look, position, apps and buttons"
+                },
+                onClick = { navController.navigate(Routes.Settings.DictateFloatingButton) },
+            )
+            Preference(
+                icon = Icons.Default.Cloud,
+                modifier = Modifier.settingsSearchAnchor("dictate__providers_title"),
+                title = stringRes(R.string.dictate__providers_title),
+                summary = if (rewordingEnabled && transcriptionName != rewordingName) {
+                    stringRes(
+                        R.string.dictate__providers_summary_both,
+                        "transcription" to transcriptionName,
+                        "rewording" to rewordingName,
+                    )
+                } else {
+                    stringRes(R.string.dictate__providers_summary, "provider" to transcriptionName)
+                },
+                onClick = { navController.navigate(Routes.Settings.DictateProviders) },
+            )
+            Preference(
+                icon = Icons.Default.Translate,
+                modifier = Modifier.settingsSearchAnchor("dictate__languages_title"),
+                title = stringRes(R.string.dictate__languages_title),
+                summary = languagesSummary,
+                onClick = { navController.navigate(Routes.Settings.DictateLanguages) },
+            )
+            Preference(
+                icon = Icons.Default.Mic,
+                modifier = Modifier.settingsSearchAnchor("dictate__recording_group"),
+                title = stringRes(R.string.dictate__recording_group),
+                summary = stringRes(R.string.dictate__recording_menu_summary),
+                onClick = { navController.navigate(Routes.Settings.DictateRecording) },
+            )
+            Preference(
+                icon = Icons.Default.Output,
+                modifier = Modifier.settingsSearchAnchor("dictate__output_group"),
+                title = stringRes(R.string.dictate__output_group),
+                summary = stringRes(R.string.dictate__output_menu_summary),
+                onClick = { navController.navigate(Routes.Settings.DictateOutput) },
+            )
+        }
 
-        // Dictation layout: its own category (issue #199) — the classic keyboard-less layout toggle
-        // today, with more layout options to follow. Kept out of Output, because it changes the whole
-        // keyboard rather than how text is inserted.
-        Preference(
-            icon = Icons.Default.Dialpad,
-            modifier = Modifier.settingsSearchAnchor("dictate__layout_title"),
-            title = stringRes(R.string.dictate__layout_title),
-            summary = stringRes(R.string.dictate__layout_menu_summary),
-            onClick = { navController.navigate(Routes.Settings.DictateLayout) },
-        )
-
-        Preference(
-            icon = Icons.Default.Spellcheck,
-            modifier = Modifier.settingsSearchAnchor("dictate__formatting_title"),
-            title = stringRes(R.string.dictate__formatting_title),
-            summary = stringRes(R.string.dictate__formatting_menu_summary),
-            onClick = { navController.navigate(Routes.Settings.DictateFormatting) },
-        )
-
-        Preference(
-            icon = Icons.Default.AutoAwesome,
-            modifier = Modifier.settingsSearchAnchor("dictate__rewording_title"),
-            title = stringRes(R.string.dictate__rewording_title),
-            summary = stringRes(
-                if (rewordingEnabled) R.string.dictate__rewording_summary_on
-                else R.string.dictate__rewording_summary_off,
-            ),
-            onClick = { navController.navigate(Routes.Settings.DictateRewording) },
-        )
-
-        Preference(
-            icon = Icons.Default.Mic,
-            modifier = Modifier.settingsSearchAnchor("dictate__recording_group"),
-            title = stringRes(R.string.dictate__recording_group),
-            summary = stringRes(R.string.dictate__recording_menu_summary),
-            onClick = { navController.navigate(Routes.Settings.DictateRecording) },
-        )
-
-        Preference(
-            icon = Icons.Default.Keyboard,
-            modifier = Modifier.settingsSearchAnchor("dictate__output_group"),
-            title = stringRes(R.string.dictate__output_group),
-            summary = stringRes(R.string.dictate__output_menu_summary),
-            onClick = { navController.navigate(Routes.Settings.DictateOutput) },
-        )
-
-        // The floating button keeps its own screen (issue #88).
-        Preference(
-            icon = Icons.Default.Adjust,
-            modifier = Modifier.settingsSearchAnchor("dictate__floating_button_enable_title"),
-            title = stringRes(R.string.dictate__floating_button_enable_title),
-            summary = stringRes(R.string.dictate__floating_button_enable_summary),
-            onClick = { navController.navigate(Routes.Settings.DictateFloatingButton) },
-        )
-
-        Preference(
-            icon = Icons.Default.Watch,
-            modifier = Modifier.settingsSearchAnchor("dictate__wear_title"),
-            title = stringRes(R.string.dictate__wear_title),
-            summary = stringRes(R.string.dictate__wear_summary),
-            onClick = { navController.navigate(Routes.Settings.DictateWear) },
-        )
+        // The dictation layout row ("Classic layout and keyboard appearance") is not shown: the keyboard is not in
+        // this build. The screen and its route are still there.
+        PreferenceGroup(title = "Library") {
+            Preference(
+                icon = Icons.Default.History,
+                modifier = Modifier.settingsSearchAnchor("dictate__history_title"),
+                title = stringRes(R.string.dictate__history_title),
+                summary = stringRes(R.string.dictate__history_menu_summary),
+                onClick = { navController.navigate(Routes.Settings.DictateHistory) },
+            )
+            Preference(
+                icon = Icons.Default.Insights,
+                modifier = Modifier.settingsSearchAnchor("dictate__stats_title"),
+                title = stringRes(R.string.dictate__stats_title),
+                summary = stringRes(R.string.dictate__stats_menu_summary),
+                onClick = { navController.navigate(Routes.Settings.DictateStats) },
+            )
+            // "Transcribe a file" (issue #301): the same screen a share lands on, reached from inside.
+            // Deliberately the system picker rather than a browser of our own (discussion #300).
+            val importContext = LocalContext.current
+            val importPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+                if (uri != null) importContext.startActivity(TranscribeShareActivity.intentFor(importContext, uri))
+            }
+            Preference(
+                icon = Icons.Default.AudioFile,
+                modifier = Modifier.settingsSearchAnchor("dictate__import_menu"),
+                title = stringRes(R.string.dictate__import_menu),
+                summary = stringRes(R.string.dictate__import_menu_summary),
+                onClick = { importPicker.launch(TranscribeShareActivity.MIME_TYPES) },
+            )
+        }
     }
 }
 
@@ -325,181 +353,189 @@ fun DictateRecordingScreen() = FlorisScreen {
     val prefs by FlorisPreferenceStore
 
     content {
-        SwitchPreference(
-            prefs.dictate.pushToTalk,
-            icon = Icons.Default.TouchApp,
-            modifier = Modifier.settingsSearchAnchor("dictate__push_to_talk_title"),
-            title = stringRes(R.string.dictate__push_to_talk_title),
-            // Off, the row says what holding the mic does *instead* — otherwise the shortcut this
-            // setting would take away is nowhere to be found.
-            summaryOn = stringRes(R.string.dictate__push_to_talk_summary),
-            summaryOff = stringRes(R.string.dictate__push_to_talk_summary_off),
-        )
-        // One row, three states: off, stream and show it live, stream and only show the result (#345).
-        RealtimeTranscriptionPreference(
-            enabled = prefs.dictate.realtimeTranscription,
-            hidePreview = prefs.dictate.realtimeHidePreview,
-            icon = Icons.Default.GraphicEq,
-            modifier = Modifier.settingsSearchAnchor("dictate__realtime_title"),
-            title = stringRes(R.string.dictate__realtime_title),
-        )
-        // All long-form settings live behind one entry that opens a single dialog (#170).
-        val longformMode by prefs.dictate.longformMode.collectAsState()
-        val longformSeconds by prefs.dictate.longformAutoSplitSeconds.collectAsState()
-        var showLongformDialog by remember { mutableStateOf(false) }
-        Preference(
-            icon = Icons.Default.Segment,
-            modifier = Modifier.settingsSearchAnchor("dictate__longform_title"),
-            title = stringRes(R.string.dictate__longform_title),
-            summary = longformModeSummary(longformMode, longformSeconds),
-            onClick = { showLongformDialog = true },
-        )
-        if (showLongformDialog) {
-            LongformDialog(
-                mode = longformMode,
-                seconds = longformSeconds,
-                onDismiss = { showLongformDialog = false },
+        PreferenceGroup(title = "Start & stop") {
+            SwitchPreference(
+                prefs.dictate.pushToTalk,
+                icon = Icons.Default.TouchApp,
+                modifier = Modifier.settingsSearchAnchor("dictate__push_to_talk_title"),
+                title = stringRes(R.string.dictate__push_to_talk_title),
+                // Off, the row says what holding the mic does *instead* — otherwise the shortcut this
+                // setting would take away is nowhere to be found.
+                summaryOn = stringRes(R.string.dictate__push_to_talk_summary),
+                summaryOff = stringRes(R.string.dictate__push_to_talk_summary_off),
+            )
+            // One row, three states: off, stream and show it live, stream and only show the result (#345).
+            RealtimeTranscriptionPreference(
+                enabled = prefs.dictate.realtimeTranscription,
+                hidePreview = prefs.dictate.realtimeHidePreview,
+                icon = Icons.Default.GraphicEq,
+                modifier = Modifier.settingsSearchAnchor("dictate__realtime_title"),
+                title = stringRes(R.string.dictate__realtime_title),
+            )
+            // All long-form settings live behind one entry that opens a single dialog (#170).
+            val longformMode by prefs.dictate.longformMode.collectAsState()
+            val longformSeconds by prefs.dictate.longformAutoSplitSeconds.collectAsState()
+            var showLongformDialog by remember { mutableStateOf(false) }
+            Preference(
+                icon = Icons.Default.Segment,
+                modifier = Modifier.settingsSearchAnchor("dictate__longform_title"),
+                title = stringRes(R.string.dictate__longform_title),
+                summary = longformModeSummary(longformMode, longformSeconds),
+                onClick = { showLongformDialog = true },
+            )
+            if (showLongformDialog) {
+                LongformDialog(
+                    mode = longformMode,
+                    seconds = longformSeconds,
+                    onDismiss = { showLongformDialog = false },
+                )
+            }
+            // One row, three states and a detail — see [InstantRecordingPreference] (issue #224).
+            var showInstantRecordingInfo by remember { mutableStateOf(false) }
+            InstantRecordingPreference(
+                enabled = prefs.dictate.instantRecording,
+                afterSwitchOnly = prefs.dictate.instantRecordingAfterSwitchOnly,
+                skipNumeric = prefs.dictate.instantRecordingSkipNumeric,
+                title = stringRes(R.string.dictate__instant_recording_title),
+                icon = Icons.Default.Bolt,
+                modifier = Modifier.settingsSearchAnchor("dictate__instant_recording_title"),
+                onTurnedOn = { showInstantRecordingInfo = true },
+            )
+            if (showInstantRecordingInfo) {
+                AlertDialog(
+                    onDismissRequest = { showInstantRecordingInfo = false },
+                    title = { Text(stringRes(R.string.dictate__instant_recording_info_title)) },
+                    text = { Text(stringRes(R.string.dictate__instant_recording_info_message)) },
+                    confirmButton = {
+                        TextButton(onClick = { showInstantRecordingInfo = false }) {
+                            Text(stringRes(R.string.action__ok))
+                        }
+                    },
+                )
+            }
+        }
+        PreferenceGroup(title = "Microphone") {
+            SwitchPreference(
+                prefs.dictate.audioFocus,
+                icon = Icons.Default.VolumeOff,
+                modifier = Modifier.settingsSearchAnchor("dictate__audio_focus_title"),
+                title = stringRes(R.string.dictate__audio_focus_title),
+                summary = stringRes(R.string.dictate__audio_focus_summary),
+            )
+            SwitchPreference(
+                prefs.dictate.useBluetoothMic,
+                icon = Icons.Default.Bluetooth,
+                modifier = Modifier.settingsSearchAnchor("dictate__bluetooth_mic_title"),
+                title = stringRes(R.string.dictate__bluetooth_mic_title),
+                summary = stringRes(R.string.dictate__bluetooth_mic_summary),
+            )
+            ListPreference(
+                prefs.dictate.audioInputSource,
+                icon = Icons.Default.GraphicEq,
+                modifier = Modifier.settingsSearchAnchor("dictate__audio_source_title"),
+                title = stringRes(R.string.dictate__audio_source_title),
+                entries = listPrefEntries {
+                    entry(
+                        DictateAudioSource.DEFAULT,
+                        stringRes(R.string.dictate__audio_source_default),
+                        stringRes(R.string.dictate__audio_source_default_summary),
+                    )
+                    entry(
+                        DictateAudioSource.VOICE_RECOGNITION,
+                        stringRes(R.string.dictate__audio_source_voice_recognition),
+                        stringRes(R.string.dictate__audio_source_voice_recognition_summary),
+                    )
+                    entry(
+                        DictateAudioSource.UNPROCESSED,
+                        stringRes(R.string.dictate__audio_source_unprocessed),
+                        stringRes(R.string.dictate__audio_source_unprocessed_summary),
+                    )
+                    entry(
+                        DictateAudioSource.VOICE_COMMUNICATION,
+                        stringRes(R.string.dictate__audio_source_voice_communication),
+                        stringRes(R.string.dictate__audio_source_voice_communication_summary),
+                    )
+                },
             )
         }
-        SwitchPreference(
-            prefs.dictate.audioFocus,
-            icon = Icons.Default.VolumeOff,
-            modifier = Modifier.settingsSearchAnchor("dictate__audio_focus_title"),
-            title = stringRes(R.string.dictate__audio_focus_title),
-            summary = stringRes(R.string.dictate__audio_focus_summary),
-        )
-        SwitchPreference(
-            prefs.dictate.useBluetoothMic,
-            icon = Icons.Default.Bluetooth,
-            modifier = Modifier.settingsSearchAnchor("dictate__bluetooth_mic_title"),
-            title = stringRes(R.string.dictate__bluetooth_mic_title),
-            summary = stringRes(R.string.dictate__bluetooth_mic_summary),
-        )
-        ListPreference(
-            prefs.dictate.audioInputSource,
-            icon = Icons.Default.GraphicEq,
-            modifier = Modifier.settingsSearchAnchor("dictate__audio_source_title"),
-            title = stringRes(R.string.dictate__audio_source_title),
-            entries = listPrefEntries {
-                entry(
-                    DictateAudioSource.DEFAULT,
-                    stringRes(R.string.dictate__audio_source_default),
-                    stringRes(R.string.dictate__audio_source_default_summary),
-                )
-                entry(
-                    DictateAudioSource.VOICE_RECOGNITION,
-                    stringRes(R.string.dictate__audio_source_voice_recognition),
-                    stringRes(R.string.dictate__audio_source_voice_recognition_summary),
-                )
-                entry(
-                    DictateAudioSource.UNPROCESSED,
-                    stringRes(R.string.dictate__audio_source_unprocessed),
-                    stringRes(R.string.dictate__audio_source_unprocessed_summary),
-                )
-                entry(
-                    DictateAudioSource.VOICE_COMMUNICATION,
-                    stringRes(R.string.dictate__audio_source_voice_communication),
-                    stringRes(R.string.dictate__audio_source_voice_communication_summary),
-                )
-            },
-        )
-        SwitchPreference(
-            prefs.dictate.keepScreenAwake,
-            icon = Icons.Default.BrightnessHigh,
-            modifier = Modifier.settingsSearchAnchor("dictate__keep_screen_awake_title"),
-            title = stringRes(R.string.dictate__keep_screen_awake_title),
-            summary = stringRes(R.string.dictate__keep_screen_awake_summary),
-        )
-        ListPreference(
-            prefs.dictate.recordingAnimation,
-            icon = Icons.Default.GraphicEq,
-            modifier = Modifier.settingsSearchAnchor("dictate__recording_animation_title"),
-            title = stringRes(R.string.dictate__recording_animation_title),
-            entries = listPrefEntries {
-                entry(
-                    key = DictateRecordingAnimation.STATIC,
-                    label = stringRes(R.string.dictate__recording_animation_static_label),
-                    description = stringRes(R.string.dictate__recording_animation_static_description),
-                )
-                entry(
-                    key = DictateRecordingAnimation.PULSE,
-                    label = stringRes(R.string.dictate__recording_animation_pulse_label),
-                    description = stringRes(R.string.dictate__recording_animation_pulse_description),
-                )
-                entry(
-                    key = DictateRecordingAnimation.LEVEL,
-                    label = stringRes(R.string.dictate__recording_animation_level_label),
-                    description = stringRes(R.string.dictate__recording_animation_level_description),
-                )
-                entry(
-                    key = DictateRecordingAnimation.WAVE,
-                    label = stringRes(R.string.dictate__recording_animation_wave_label),
-                    description = stringRes(R.string.dictate__recording_animation_wave_description),
-                )
-            },
-        )
-        SwitchPreference(
-            prefs.dictate.skipSilentRecordings,
-            icon = Icons.Default.VolumeOff,
-            modifier = Modifier.settingsSearchAnchor("dictate__skip_silent_title"),
-            title = stringRes(R.string.dictate__skip_silent_title),
-            summary = stringRes(R.string.dictate__skip_silent_summary),
-        )
-        SwitchPreference(
-            prefs.dictate.trimSilentGaps,
-            icon = Icons.Default.ContentCut,
-            modifier = Modifier.settingsSearchAnchor("dictate__trim_silent_gaps_title"),
-            title = stringRes(R.string.dictate__trim_silent_gaps_title),
-            summary = stringRes(R.string.dictate__trim_silent_gaps_summary),
-        )
-        // Sibling of the trimmer above (#272): that one removes the pauses, this one shortens the speech
-        // itself. The summary carries the saving, and past the tested rate it says what it costs.
-        DialogSliderPreference(
-            prefs.dictate.audioSpeedUpPercent,
-            icon = Icons.Default.FastForward,
-            modifier = Modifier.settingsSearchAnchor("dictate__speed_up_title"),
-            title = stringRes(R.string.dictate__speed_up_title),
-            valueLabel = { speedUpValueLabel(it) },
-            summary = { percent ->
-                when {
-                    percent <= AudioSpeedUp.MIN_PERCENT -> stringRes(R.string.dictate__speed_up_summary_off)
-                    // The rate leads, because a slider dialog shows its summary instead of its value:
-                    // without this the row would never say what it is set to.
-                    percent >= AudioSpeedUp.CAUTION_PERCENT -> speedUpValueLabel(percent) + " · " + stringRes(
-                        R.string.dictate__speed_up_summary_caution,
-                        "percent" to speedUpSaving(percent),
+        PreferenceGroup(title = "While recording") {
+            SwitchPreference(
+                prefs.dictate.keepScreenAwake,
+                icon = Icons.Default.BrightnessHigh,
+                modifier = Modifier.settingsSearchAnchor("dictate__keep_screen_awake_title"),
+                title = stringRes(R.string.dictate__keep_screen_awake_title),
+                summary = stringRes(R.string.dictate__keep_screen_awake_summary),
+            )
+            ListPreference(
+                prefs.dictate.recordingAnimation,
+                icon = Icons.Default.GraphicEq,
+                modifier = Modifier.settingsSearchAnchor("dictate__recording_animation_title"),
+                title = stringRes(R.string.dictate__recording_animation_title),
+                entries = listPrefEntries {
+                    entry(
+                        key = DictateRecordingAnimation.STATIC,
+                        label = stringRes(R.string.dictate__recording_animation_static_label),
+                        description = stringRes(R.string.dictate__recording_animation_static_description),
                     )
-                    else -> speedUpValueLabel(percent) + " · " + stringRes(
-                        R.string.dictate__speed_up_summary,
-                        "percent" to speedUpSaving(percent),
+                    entry(
+                        key = DictateRecordingAnimation.PULSE,
+                        label = stringRes(R.string.dictate__recording_animation_pulse_label),
+                        description = stringRes(R.string.dictate__recording_animation_pulse_description),
                     )
-                }
-            },
-            min = AudioSpeedUp.MIN_PERCENT,
-            max = AudioSpeedUp.MAX_PERCENT,
-            stepIncrement = 5,
-        )
-        // One row, three states and a detail — see [InstantRecordingPreference] (issue #224).
-        var showInstantRecordingInfo by remember { mutableStateOf(false) }
-        InstantRecordingPreference(
-            enabled = prefs.dictate.instantRecording,
-            afterSwitchOnly = prefs.dictate.instantRecordingAfterSwitchOnly,
-            skipNumeric = prefs.dictate.instantRecordingSkipNumeric,
-            title = stringRes(R.string.dictate__instant_recording_title),
-            icon = Icons.Default.Bolt,
-            modifier = Modifier.settingsSearchAnchor("dictate__instant_recording_title"),
-            onTurnedOn = { showInstantRecordingInfo = true },
-        )
-        if (showInstantRecordingInfo) {
-            AlertDialog(
-                onDismissRequest = { showInstantRecordingInfo = false },
-                title = { Text(stringRes(R.string.dictate__instant_recording_info_title)) },
-                text = { Text(stringRes(R.string.dictate__instant_recording_info_message)) },
-                confirmButton = {
-                    TextButton(onClick = { showInstantRecordingInfo = false }) {
-                        Text(stringRes(R.string.action__ok))
+                    entry(
+                        key = DictateRecordingAnimation.LEVEL,
+                        label = stringRes(R.string.dictate__recording_animation_level_label),
+                        description = stringRes(R.string.dictate__recording_animation_level_description),
+                    )
+                    entry(
+                        key = DictateRecordingAnimation.WAVE,
+                        label = stringRes(R.string.dictate__recording_animation_wave_label),
+                        description = stringRes(R.string.dictate__recording_animation_wave_description),
+                    )
+                },
+            )
+        }
+        PreferenceGroup(title = "Silence & speed") {
+            SwitchPreference(
+                prefs.dictate.skipSilentRecordings,
+                icon = Icons.Default.VolumeOff,
+                modifier = Modifier.settingsSearchAnchor("dictate__skip_silent_title"),
+                title = stringRes(R.string.dictate__skip_silent_title),
+                summary = stringRes(R.string.dictate__skip_silent_summary),
+            )
+            SwitchPreference(
+                prefs.dictate.trimSilentGaps,
+                icon = Icons.Default.ContentCut,
+                modifier = Modifier.settingsSearchAnchor("dictate__trim_silent_gaps_title"),
+                title = stringRes(R.string.dictate__trim_silent_gaps_title),
+                summary = stringRes(R.string.dictate__trim_silent_gaps_summary),
+            )
+            // Sibling of the trimmer above (#272): that one removes the pauses, this one shortens the speech
+            // itself. The summary carries the saving, and past the tested rate it says what it costs.
+            DialogSliderPreference(
+                prefs.dictate.audioSpeedUpPercent,
+                icon = Icons.Default.FastForward,
+                modifier = Modifier.settingsSearchAnchor("dictate__speed_up_title"),
+                title = stringRes(R.string.dictate__speed_up_title),
+                valueLabel = { speedUpValueLabel(it) },
+                summary = { percent ->
+                    when {
+                        percent <= AudioSpeedUp.MIN_PERCENT -> stringRes(R.string.dictate__speed_up_summary_off)
+                        // The rate leads, because a slider dialog shows its summary instead of its value:
+                        // without this the row would never say what it is set to.
+                        percent >= AudioSpeedUp.CAUTION_PERCENT -> speedUpValueLabel(percent) + " · " + stringRes(
+                            R.string.dictate__speed_up_summary_caution,
+                            "percent" to speedUpSaving(percent),
+                        )
+                        else -> speedUpValueLabel(percent) + " · " + stringRes(
+                            R.string.dictate__speed_up_summary,
+                            "percent" to speedUpSaving(percent),
+                        )
                     }
                 },
+                min = AudioSpeedUp.MIN_PERCENT,
+                max = AudioSpeedUp.MAX_PERCENT,
+                stepIncrement = 5,
             )
         }
     }
@@ -518,79 +554,85 @@ fun DictateOutputScreen() = FlorisScreen {
     val prefs by FlorisPreferenceStore
 
     content {
-        SwitchPreference(
-            prefs.dictate.autoEnter,
-            icon = Icons.AutoMirrored.Filled.KeyboardReturn,
-            modifier = Modifier.settingsSearchAnchor("dictate__auto_enter_title"),
-            title = stringRes(R.string.dictate__auto_enter_title),
-            summary = stringRes(R.string.dictate__auto_enter_summary),
-        )
-        SwitchPreference(
-            prefs.dictate.instantOutput,
-            icon = Icons.Default.Keyboard,
-            modifier = Modifier.settingsSearchAnchor("dictate__instant_output_title"),
-            title = stringRes(R.string.dictate__instant_output_title),
-            summary = stringRes(R.string.dictate__instant_output_summary),
-        )
-        DialogSliderPreference(
-            prefs.dictate.outputSpeed,
-            icon = Icons.Default.Speed,
-            modifier = Modifier.settingsSearchAnchor("dictate__output_speed_title"),
-            title = stringRes(R.string.dictate__output_speed_title),
-            valueLabel = { stringRes(R.string.dictate__output_speed_value, "v" to it) },
-            min = 1,
-            max = 10,
-            stepIncrement = 1,
-            enabledIf = { prefs.dictate.instantOutput isEqualTo false },
-        )
-        DialogSliderPreference(
-            prefs.dictate.paragraphSplitWords,
-            icon = Icons.Default.Segment,
-            modifier = Modifier.settingsSearchAnchor("dictate__paragraph_split_title"),
-            title = stringRes(R.string.dictate__paragraph_split_title),
-            valueLabel = {
-                if (it <= 0) stringRes(R.string.dictate__paragraph_split_off)
-                else stringRes(R.string.dictate__paragraph_split_value, "n" to it)
-            },
-            min = 0,
-            max = 100,
-            stepIncrement = 5,
-        )
-        SwitchPreference(
-            prefs.dictate.dropFinalFullStop,
-            icon = Icons.AutoMirrored.Filled.ShortText,
-            modifier = Modifier.settingsSearchAnchor("dictate__drop_final_full_stop_title"),
-            title = stringRes(R.string.dictate__drop_final_full_stop_title),
-            summary = stringRes(R.string.dictate__drop_final_full_stop_summary),
-        )
-        SwitchPreference(
-            prefs.dictate.seamCase,
-            icon = Icons.Default.TextFields,
-            modifier = Modifier.settingsSearchAnchor("dictate__seam_case_title"),
-            title = stringRes(R.string.dictate__seam_case_title),
-            summary = stringRes(R.string.dictate__seam_case_summary),
-        )
-        SwitchPreference(
-            prefs.dictate.resendButton,
-            icon = Icons.Default.Replay,
-            modifier = Modifier.settingsSearchAnchor("dictate__resend_button_title"),
-            title = stringRes(R.string.dictate__resend_button_title),
-            summary = stringRes(R.string.dictate__resend_button_summary),
-        )
-        SwitchPreference(
-            prefs.dictate.hapticFeedback,
-            icon = Icons.Default.Vibration,
-            modifier = Modifier.settingsSearchAnchor("dictate__haptic_feedback_title"),
-            title = stringRes(R.string.dictate__haptic_feedback_title),
-            summary = stringRes(R.string.dictate__haptic_feedback_summary),
-        )
-        SwitchPreference(
-            prefs.dictate.rememberLastDictation,
-            icon = Icons.Default.History,
-            modifier = Modifier.settingsSearchAnchor("dictate__remember_last_dictation_title"),
-            title = stringRes(R.string.dictate__remember_last_dictation_title),
-            summary = stringRes(R.string.dictate__remember_last_dictation_summary),
-        )
+        PreferenceGroup(title = "Inserting") {
+            SwitchPreference(
+                prefs.dictate.autoEnter,
+                icon = Icons.AutoMirrored.Filled.KeyboardReturn,
+                modifier = Modifier.settingsSearchAnchor("dictate__auto_enter_title"),
+                title = stringRes(R.string.dictate__auto_enter_title),
+                summary = stringRes(R.string.dictate__auto_enter_summary),
+            )
+            SwitchPreference(
+                prefs.dictate.instantOutput,
+                icon = Icons.Default.Keyboard,
+                modifier = Modifier.settingsSearchAnchor("dictate__instant_output_title"),
+                title = stringRes(R.string.dictate__instant_output_title),
+                summary = stringRes(R.string.dictate__instant_output_summary),
+            )
+            DialogSliderPreference(
+                prefs.dictate.outputSpeed,
+                icon = Icons.Default.Speed,
+                modifier = Modifier.settingsSearchAnchor("dictate__output_speed_title"),
+                title = stringRes(R.string.dictate__output_speed_title),
+                valueLabel = { stringRes(R.string.dictate__output_speed_value, "v" to it) },
+                min = 1,
+                max = 10,
+                stepIncrement = 1,
+                enabledIf = { prefs.dictate.instantOutput isEqualTo false },
+            )
+        }
+        PreferenceGroup(title = "Text shape") {
+            DialogSliderPreference(
+                prefs.dictate.paragraphSplitWords,
+                icon = Icons.Default.Segment,
+                modifier = Modifier.settingsSearchAnchor("dictate__paragraph_split_title"),
+                title = stringRes(R.string.dictate__paragraph_split_title),
+                valueLabel = {
+                    if (it <= 0) stringRes(R.string.dictate__paragraph_split_off)
+                    else stringRes(R.string.dictate__paragraph_split_value, "n" to it)
+                },
+                min = 0,
+                max = 100,
+                stepIncrement = 5,
+            )
+            SwitchPreference(
+                prefs.dictate.dropFinalFullStop,
+                icon = Icons.AutoMirrored.Filled.ShortText,
+                modifier = Modifier.settingsSearchAnchor("dictate__drop_final_full_stop_title"),
+                title = stringRes(R.string.dictate__drop_final_full_stop_title),
+                summary = stringRes(R.string.dictate__drop_final_full_stop_summary),
+            )
+            SwitchPreference(
+                prefs.dictate.seamCase,
+                icon = Icons.Default.TextFields,
+                modifier = Modifier.settingsSearchAnchor("dictate__seam_case_title"),
+                title = stringRes(R.string.dictate__seam_case_title),
+                summary = stringRes(R.string.dictate__seam_case_summary),
+            )
+        }
+        PreferenceGroup(title = "After dictating") {
+            SwitchPreference(
+                prefs.dictate.resendButton,
+                icon = Icons.Default.Replay,
+                modifier = Modifier.settingsSearchAnchor("dictate__resend_button_title"),
+                title = stringRes(R.string.dictate__resend_button_title),
+                summary = stringRes(R.string.dictate__resend_button_summary),
+            )
+            SwitchPreference(
+                prefs.dictate.hapticFeedback,
+                icon = Icons.Default.Vibration,
+                modifier = Modifier.settingsSearchAnchor("dictate__haptic_feedback_title"),
+                title = stringRes(R.string.dictate__haptic_feedback_title),
+                summary = stringRes(R.string.dictate__haptic_feedback_summary),
+            )
+            SwitchPreference(
+                prefs.dictate.rememberLastDictation,
+                icon = Icons.Default.History,
+                modifier = Modifier.settingsSearchAnchor("dictate__remember_last_dictation_title"),
+                title = stringRes(R.string.dictate__remember_last_dictation_title),
+                summary = stringRes(R.string.dictate__remember_last_dictation_summary),
+            )
+        }
     }
 }
 

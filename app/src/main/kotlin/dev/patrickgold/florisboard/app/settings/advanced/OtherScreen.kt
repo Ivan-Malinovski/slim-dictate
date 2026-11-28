@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+// Modified for Slim Dictate (see README.md).
+
 package dev.patrickgold.florisboard.app.settings.advanced
 
 import android.text.format.Formatter
@@ -87,127 +89,116 @@ fun OtherScreen() = FlorisScreen {
             cacheBytes = withContext(Dispatchers.IO) { AppCache.sizeBytes(context) }
         }
 
-        ListPreference(
-            prefs.other.settingsTheme,
-            icon = Icons.Default.Palette,
-            modifier = Modifier.settingsSearchAnchor("pref__other__settings_theme__label"),
-            title = stringRes(R.string.pref__other__settings_theme__label),
-            entries = enumDisplayEntriesOf(AppTheme::class),
-        )
-        ColorPickerPreference(
-            pref = prefs.other.accentColor,
-            modifier = Modifier.settingsSearchAnchor("pref__other__settings_accent_color__label"),
-            title = stringRes(R.string.pref__other__settings_accent_color__label),
-            defaultValueLabel = stringRes(R.string.action__default),
-            icon = Icons.Default.FormatColorFill,
-            defaultColors = ColorMappings.colors,
-            showAlphaSlider = false,
-            enableAdvancedLayout = true,
-            colorOverride = {
-                if (it.isMaterialYou(context)) {
-                    Color.Unspecified
-                } else {
-                    it
-                }
-            }
-        )
-        ListPreference(
-            prefs.other.settingsLanguage,
-            icon = Icons.Default.Language,
-            modifier = Modifier.settingsSearchAnchor("pref__other__settings_language__label"),
-            title = stringRes(R.string.pref__other__settings_language__label),
-            entries = listPrefEntries {
-                listOf(
-                    "auto",
-                    "ar",
-                    "bg",
-                    "bs",
-                    "ca",
-                    "ckb",
-                    "cs",
-                    "da",
-                    "de",
-                    "el",
-                    "en",
-                    "eo",
-                    "es",
-                    "fa",
-                    "fi",
-                    "fr",
-                    "hr",
-                    "hu",
-                    "in",
-                    "it",
-                    "iw",
-                    "ja",
-                    "ko-KR",
-                    "ku",
-                    "lv-LV",
-                    "mk",
-                    "nds-DE",
-                    "nl",
-                    "no",
-                    "pl",
-                    "pt",
-                    "pt-BR",
-                    "ru",
-                    "sk",
-                    "sl",
-                    "sr",
-                    "sv",
-                    "tr",
-                    "uk",
-                    "zgh",
-                    "zh-CN",
-                    "zh-TW",
-                ).map { languageTag ->
-                    if (languageTag == "auto") {
-                        entry(
-                            key = "auto",
-                            label = stringRes(R.string.settings__system_default),
-                        )
+        PreferenceGroup(title = "Appearance") {
+            ListPreference(
+                prefs.other.settingsTheme,
+                icon = Icons.Default.Palette,
+                modifier = Modifier.settingsSearchAnchor("pref__other__settings_theme__label"),
+                title = stringRes(R.string.pref__other__settings_theme__label),
+                entries = enumDisplayEntriesOf(AppTheme::class),
+            )
+            ColorPickerPreference(
+                pref = prefs.other.accentColor,
+                modifier = Modifier.settingsSearchAnchor("pref__other__settings_accent_color__label"),
+                title = stringRes(R.string.pref__other__settings_accent_color__label),
+                defaultValueLabel = stringRes(R.string.action__default),
+                icon = Icons.Default.FormatColorFill,
+                defaultColors = ColorMappings.colors,
+                showAlphaSlider = false,
+                enableAdvancedLayout = true,
+                colorOverride = {
+                    if (it.isMaterialYou(context)) {
+                        Color.Unspecified
                     } else {
-                        val displayLanguageNamesIn by prefs.localization.displayLanguageNamesIn.collectAsState()
-                        val locale = FlorisLocale.fromTag(languageTag)
-                        entry(locale.languageTag(), when (displayLanguageNamesIn) {
-                            DisplayLanguageNamesIn.SYSTEM_LOCALE -> locale.displayName()
-                            DisplayLanguageNamesIn.NATIVE_LOCALE -> locale.displayName(locale)
-                        })
+                        it
                     }
                 }
-            }
-        )
-        SwitchPreference(
-            prefs.other.showAppIcon,
-            icon = Icons.Default.Preview,
-            modifier = Modifier.settingsSearchAnchor("pref__other__show_app_icon__label"),
-            title = stringRes(R.string.pref__other__show_app_icon__label),
-            summary = when {
-                AndroidVersion.ATLEAST_API29_Q -> stringRes(R.string.pref__other__show_app_icon__summary_atleast_q)
-                else -> null
-            },
-            enabledIf = { AndroidVersion.ATMOST_API28_P },
-        )
-        Preference(
-            icon = ImageVector.vectorResource(R.drawable.ic_keyboard_keys),
-            modifier = Modifier.settingsSearchAnchor("physical_keyboard__title"),
-            title = stringRes(R.string.physical_keyboard__title),
-            onClick = { navController.navigate(Routes.Settings.PhysicalKeyboard) },
-        )
-        // What the app made and can make again: a shared file on its way through, downloaded GIFs,
-        // decoded images (issue #337). Emptied on every cold start anyway, so the row exists for the
-        // hours in between — and it says how much there is, because a cleaning button that will not
-        // tell you what it cleans is a button nobody trusts.
-        Preference(
-            icon = Icons.Default.CleaningServices,
-            modifier = Modifier.settingsSearchAnchor("pref__other__clear_cache__label"),
-            title = stringRes(R.string.pref__other__clear_cache__label),
-            summary = stringRes(
-                R.string.pref__other__clear_cache__summary,
-                "size" to Formatter.formatShortFileSize(context, cacheBytes),
-            ),
-            onClick = { confirmClearCache = true },
-        )
+            )
+            ListPreference(
+                prefs.other.settingsLanguage,
+                icon = Icons.Default.Language,
+                modifier = Modifier.settingsSearchAnchor("pref__other__settings_language__label"),
+                title = stringRes(R.string.pref__other__settings_language__label),
+                entries = listPrefEntries {
+                    listOf(
+                        "auto",
+                        "ar",
+                        "bg",
+                        "bs",
+                        "ca",
+                        "ckb",
+                        "cs",
+                        "da",
+                        "de",
+                        "el",
+                        "en",
+                        "eo",
+                        "es",
+                        "fa",
+                        "fi",
+                        "fr",
+                        "hr",
+                        "hu",
+                        "in",
+                        "it",
+                        "iw",
+                        "ja",
+                        "ko-KR",
+                        "ku",
+                        "lv-LV",
+                        "mk",
+                        "nds-DE",
+                        "nl",
+                        "no",
+                        "pl",
+                        "pt",
+                        "pt-BR",
+                        "ru",
+                        "sk",
+                        "sl",
+                        "sr",
+                        "sv",
+                        "tr",
+                        "uk",
+                        "zgh",
+                        "zh-CN",
+                        "zh-TW",
+                    ).map { languageTag ->
+                        if (languageTag == "auto") {
+                            entry(
+                                key = "auto",
+                                label = stringRes(R.string.settings__system_default),
+                            )
+                        } else {
+                            val displayLanguageNamesIn by prefs.localization.displayLanguageNamesIn.collectAsState()
+                            val locale = FlorisLocale.fromTag(languageTag)
+                            entry(locale.languageTag(), when (displayLanguageNamesIn) {
+                                DisplayLanguageNamesIn.SYSTEM_LOCALE -> locale.displayName()
+                                DisplayLanguageNamesIn.NATIVE_LOCALE -> locale.displayName(locale)
+                            })
+                        }
+                    }
+                }
+            )
+        }
+        // The physical-keyboard row and the app-icon switch are not shown: this build has no keyboard, and the
+        // icon switch only works up to Android 9.
+        PreferenceGroup(title = "Storage") {
+            // What the app made and can make again: a shared file on its way through, downloaded GIFs,
+            // decoded images (issue #337). Emptied on every cold start anyway, so the row exists for the
+            // hours in between — and it says how much there is, because a cleaning button that will not
+            // tell you what it cleans is a button nobody trusts.
+            Preference(
+                icon = Icons.Default.CleaningServices,
+                modifier = Modifier.settingsSearchAnchor("pref__other__clear_cache__label"),
+                title = stringRes(R.string.pref__other__clear_cache__label),
+                summary = stringRes(
+                    R.string.pref__other__clear_cache__summary,
+                    "size" to Formatter.formatShortFileSize(context, cacheBytes),
+                ),
+                onClick = { confirmClearCache = true },
+            )
+        }
         // Developer tools (FlorisBoard debug overlays + debug-log export) are a development-only
         // leftover and must not ship in beta/release builds for a consumer keyboard (roadmap 11.5).
         if (BuildConfig.DEBUG) {

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for Slim Dictate (see README.md). -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
-    <string name="app_name">Dictate</string>
+    <string name="app_name">Slim Dictate</string>
     <string name="key__phone_pause" comment="Label for the Pause key in the telephone keyboard layout">Pause</string>
     <string name="key__phone_wait" comment="Label for the Wait key in the telephone keyboard layout">Attendre</string>
     <string name="key_popup__threedots_alt" comment="Content description for the three-dots icon in a key popup">Icône trois points. Si visible, indique qu\'il est possible d\'utiliser plus de lettres si l\'on appuie plus longtemps.</string>
@@ -1128,9 +1129,6 @@
     <string name="unit__percent__symbol">{v} %</string>
     <string name="unit__display_pixel__symbol">{v} dp</string>
     <string name="unit__display_pixel_per_seconds__symbol">{v} dp/s</string>
-    <string name="dictate__accessibility_service_label">Bouton flottant de Dictate</string>
-    <string name="dictate__accessibility_service_summary">Affiche un bouton flottant pour dicter dans n’importe quel champ de texte.</string>
-    <string name="dictate__accessibility_service_description">Dictate utilise ce service pour le bouton de dictée flottant. Une fois activé, il détecte quand un champ de texte a le focus dans n’importe quelle application — afin que le bouton puisse apparaître — et insère votre parole transcrite dans ce champ. Dictate lit uniquement le champ ciblé pour placer votre texte au curseur ; il ne collecte, ne stocke ni ne partage aucun autre contenu de l’écran.</string>
     <string name="dictate__overlay_notification_channel">Bouton de dictée flottant</string>
     <string name="dictate__overlay_notification_recording">Enregistrement — touchez le bouton flottant pour transcrire</string>
     <string name="dictate__overlay_notification_working">Transcription…</string>

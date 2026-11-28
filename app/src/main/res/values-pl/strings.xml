@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for Slim Dictate (see README.md). -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
-    <string name="app_name">Dictate</string>
+    <string name="app_name">Slim Dictate</string>
     <string name="key__phone_pause" comment="Label for the Pause key in the telephone keyboard layout">Pauza</string>
     <string name="key__phone_wait" comment="Label for the Wait key in the telephone keyboard layout">Czekaj</string>
     <string name="key_popup__threedots_alt" comment="Content description for the three-dots icon in a key popup">Ikona trzech kropek. Jeśli jest widoczna, to oznacza, że po dłuższym naciśnięciu można użyć więcej liter.</string>
@@ -1267,9 +1268,6 @@
     <string name="unit__percent__symbol">{v} %</string>
     <string name="unit__display_pixel__symbol">{v} dp</string>
     <string name="unit__display_pixel_per_seconds__symbol">{v} dp/s</string>
-    <string name="dictate__accessibility_service_label">Pływający przycisk Dictate</string>
-    <string name="dictate__accessibility_service_summary">Pokazuj pływający przycisk do dyktowania w dowolnym polu tekstowym.</string>
-    <string name="dictate__accessibility_service_description">Dictate używa tej usługi do obsługi pływającego przycisku dyktowania. Gdy jest włączona, wykrywa, kiedy pole tekstowe ma fokus w dowolnej aplikacji — aby przycisk mógł się pojawić — i wstawia rozpoznaną mowę do tego pola. Dictate odczytuje tylko pole z fokusem, aby umieścić tekst w miejscu kursora; nie zbiera, nie przechowuje ani nie udostępnia innej zawartości ekranu.</string>
     <string name="dictate__overlay_notification_channel">Pływający przycisk dyktowania</string>
     <string name="dictate__overlay_notification_recording">Nagrywanie — dotknij pływającego przycisku, aby przepisać</string>
     <string name="dictate__overlay_notification_working">Przepisywanie…</string>

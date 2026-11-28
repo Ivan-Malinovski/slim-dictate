@@ -8,6 +8,8 @@
  *     http://www.apache.org/licenses/LICENSE-2.0
  */
 
+// Modified for Slim Dictate (see README.md).
+
 package dev.patrickgold.florisboard.dictate.overlay
 
 import android.accessibilityservice.AccessibilityService
@@ -1167,6 +1169,37 @@ class DictateAccessibilityService : AccessibilityService() {
      */
     private fun focusedFieldIsPasswordNow(): Boolean = dictationTarget()?.isPassword == true
 
+    /**
+     * The text of every visible node in the foreground application windows, read once, on demand (when a
+     * dictation is finished), never continuously: the service deliberately does not listen to content
+     * changes (see accessibility_service_config.xml). Our own windows and password fields are skipped, and
+     * the walk is capped in nodes and time so a huge screen cannot stall a dictation. Callers must be off
+     * the main thread, like every other accessibility round trip here.
+     */
+    private fun visibleTextsNow(): List<String> {
+        val out = ArrayList<String>()
+        val deadline = SystemClock.elapsedRealtime() + SCREEN_READ_BUDGET_MS
+        val wins = runCatching { windows }.getOrNull().orEmpty()
+        for (w in wins) {
+            if (w.type != AccessibilityWindowInfo.TYPE_APPLICATION) continue
+            val root = runCatching { w.root }.getOrNull() ?: continue
+            if (root.packageName == packageName) continue
+            val queue = ArrayDeque<AccessibilityNodeInfo>()
+            queue.add(root)
+            var visited = 0
+            while (queue.isNotEmpty() && visited < SCREEN_READ_MAX_NODES && SystemClock.elapsedRealtime() < deadline) {
+                val node = queue.removeFirst()
+                visited++
+                if (!node.isPassword && node.isVisibleToUser) {
+                    node.text?.toString()?.takeIf { it.isNotBlank() }?.let { out.add(it.take(2000)) }
+                    node.contentDescription?.toString()?.takeIf { it.isNotBlank() }?.let { out.add(it.take(500)) }
+                }
+                for (i in 0 until node.childCount) runCatching { node.getChild(i) }.getOrNull()?.let { queue.add(it) }
+            }
+        }
+        return out
+    }
+
     /** The selected text in the focused editable field, or empty when nothing is selected. */
     private fun selectedTextOfFocused(): String {
         val node = dictationTarget() ?: return ""
@@ -1345,6 +1378,8 @@ class DictateAccessibilityService : AccessibilityService() {
         private const val NOTIF_CHANNEL = "dictate_overlay_recording"
         private const val CLIPBOARD_CLEAR_DELAY_MS = 400L
         private const val MAX_EDITABLE_SEARCH_DEPTH = 6
+        private const val SCREEN_READ_BUDGET_MS = 150L
+        private const val SCREEN_READ_MAX_NODES = 800
         /** Tag for the one commit line that survives a release build, unlike [flogDebug]. */
         private const val LOG_TAG = "DictateOverlay"
         // Floating-button commit reliability (#161): resolve + focus the field the user sees so the input
@@ -1559,6 +1594,9 @@ class DictateAccessibilityService : AccessibilityService() {
 
         /** The full text of the focused field, or empty when the service is unavailable. */
         fun fullText(): String = instance?.fullTextOfFocused() ?: ""
+
+        /** Visible on-screen text for the name vocabulary; empty when the service is unavailable. Off the main thread. */
+        fun visibleTexts(): List<String> = instance?.visibleTextsNow() ?: emptyList()
 
         /** Whether the focused field is a password field; false when the service is unavailable. */
         fun focusedFieldIsPassword(): Boolean = instance?.focusedFieldIsPasswordNow() ?: false

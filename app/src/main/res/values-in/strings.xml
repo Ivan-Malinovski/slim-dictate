@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for Slim Dictate (see README.md). -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
-    <string name="app_name">Dictate</string>
+    <string name="app_name">Slim Dictate</string>
     <string name="key__phone_pause" comment="Label for the Pause key in the telephone keyboard layout">Jeda</string>
     <string name="key__phone_wait" comment="Label for the Wait key in the telephone keyboard layout">Tunggu</string>
     <string name="key_popup__threedots_alt" comment="Content description for the three-dots icon in a key popup">Ikon titik tiga. Jika terlihat, menandakan bahwa lebih banyak huruf dapat digunakan jika ditekan lama.</string>
@@ -1205,9 +1206,6 @@ Klik di sini untuk menyelesaikan masalah ini.</string>
     <string name="unit__percent__symbol">{v}%</string>
     <string name="unit__display_pixel__symbol">{v} dp</string>
     <string name="unit__display_pixel_per_seconds__symbol">{v} dp/dtk</string>
-    <string name="dictate__accessibility_service_label">Tombol mengambang Dictate</string>
-    <string name="dictate__accessibility_service_summary">Tampilkan tombol mengambang untuk mendikte ke kolom teks mana pun.</string>
-    <string name="dictate__accessibility_service_description">Dictate menggunakan layanan ini untuk tombol dikte mengambang. Saat diaktifkan, layanan ini mendeteksi ketika kolom teks mendapat fokus di aplikasi mana pun — agar tombol dapat muncul — dan menyisipkan ucapan Anda yang ditranskripsikan ke kolom tersebut. Dictate hanya membaca kolom yang difokuskan untuk menempatkan teks pada kursor; layanan ini tidak mengumpulkan, menyimpan, atau membagikan konten layar lainnya.</string>
     <string name="dictate__overlay_notification_channel">Tombol dikte mengambang</string>
     <string name="dictate__overlay_notification_recording">Merekam — ketuk tombol mengambang untuk mentranskripsi</string>
     <string name="dictate__overlay_notification_working">Mentranskripsi…</string>

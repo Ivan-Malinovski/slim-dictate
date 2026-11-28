@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+// Modified for Slim Dictate (see README.md).
+
 rootProject.name = "FlorisBoard"
 
 pluginManagement {
@@ -43,7 +45,6 @@ dependencyResolutionManagement {
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
 include(":app")
-include(":wear")
 include(":lib:android")
 include(":lib:color")
 include(":lib:dictate-core")

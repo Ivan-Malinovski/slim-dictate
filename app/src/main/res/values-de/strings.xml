@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Modified for Slim Dictate (see README.md). -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
-    <string name="app_name">Dictate</string>
+    <string name="app_name">Slim Dictate</string>
     <string name="key__phone_pause" comment="Label for the Pause key in the telephone keyboard layout">Pause</string>
     <string name="key__phone_wait" comment="Label for the Wait key in the telephone keyboard layout">Warten</string>
     <string name="key_popup__threedots_alt" comment="Content description for the three-dots icon in a key popup">Drei-Punkte-Symbol. Zeigt an, dass durch langes Drücken mehr Zeichen verwendet werden können.</string>
@@ -1188,9 +1189,6 @@
     <string name="unit__display_pixel__symbol">{v} dp</string>
     <string name="unit__display_pixel_per_seconds__symbol">{v} dp/s</string>
     <!-- Dictate floating button / accessibility service (issue #88) -->
-    <string name="dictate__accessibility_service_label">Dictate Floating-Button</string>
-    <string name="dictate__accessibility_service_summary">Zeigt einen schwebenden Button, um in jedes Textfeld zu diktieren.</string>
-    <string name="dictate__accessibility_service_description">Dictate nutzt diesen Dienst für den schwebenden Diktier-Button. Wenn er aktiviert ist, erkennt er, wann in einer beliebigen App ein Textfeld fokussiert wird – damit der Button erscheinen kann – und fügt deine transkribierte Sprache in dieses Feld ein. Dictate liest nur das fokussierte Feld, um deinen Text an der Cursorposition einzufügen; es sammelt, speichert oder teilt keine anderen Bildschirminhalte.</string>
     <string name="dictate__overlay_notification_channel">Schwebender Diktier-Button</string>
     <string name="dictate__overlay_notification_recording">Aufnahme – tippe auf den schwebenden Button, um zu transkribieren</string>
     <string name="dictate__overlay_notification_working">Transkribiere…</string>

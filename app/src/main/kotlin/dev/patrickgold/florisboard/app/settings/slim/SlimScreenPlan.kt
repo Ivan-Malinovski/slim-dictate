@@ -33,6 +33,12 @@ enum class ToneChoice(val label: String, val tone: String, val example: String) 
 }
 
 object SlimScreenPlan {
+    /** A window this wide (an unfolded foldable, a tablet, a phone on its side) gets the tabs at the side. */
+    fun sideTabs(windowWidthDp: Int): Boolean = windowWidthDp >= 600
+
+    /** Whether a page whose content is this wide has room for two columns. */
+    fun twoColumns(contentWidthDp: Float): Boolean = contentWidthDp >= 540f
+
     /**
      * Whether the language setting changes anything for this speech engine. Some on-device model kinds decode
      * the audio without being told a language. [inPillMenu] keeps the setting reachable for someone who put

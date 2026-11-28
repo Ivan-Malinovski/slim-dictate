@@ -25,6 +25,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.ime
@@ -57,7 +60,9 @@ import dev.patrickgold.florisboard.R
 import dev.patrickgold.florisboard.app.apptheme.FlorisAppTheme
 import dev.patrickgold.florisboard.app.ext.ExtensionImportScreenType
 import dev.patrickgold.florisboard.app.settings.slim.SlimTabBar
+import dev.patrickgold.florisboard.app.settings.slim.SlimTabRail
 import dev.patrickgold.florisboard.app.settings.slim.openSlimTab
+import dev.patrickgold.florisboard.app.settings.slim.slimSideTabs
 import dev.patrickgold.florisboard.app.settings.slim.slimTabFor
 import dev.patrickgold.florisboard.app.setup.NotificationPermissionState
 import dev.patrickgold.florisboard.appContext
@@ -229,30 +234,45 @@ class FlorisAppActivity : ComponentActivity() {
                 dismissLabel = stringRes(R.string.action__cancel),
                 neutralLabel = stringRes(R.string.action__default),
             ) {
-                // Slim Dictate: the bottom tab bar shows on the tab screens, and gives way to the keyboard.
-                // It covers the navigation bar inset itself.
+                // Slim Dictate: the tabs show on the tab screens. On a narrow window they are a bottom bar, which
+                // gives way to the keyboard and covers the navigation bar inset itself. On a wide one (an
+                // unfolded foldable) they are a rail at the side.
                 val currentEntry by navController.currentBackStackEntryAsState()
                 val currentTab = slimTabFor(currentEntry?.destination)
-                val tabShown = currentTab.takeIf { WindowInsets.ime.getBottom(LocalDensity.current) == 0 }
-                Column(
+                val sideTabs = slimSideTabs()
+                val railTab = currentTab.takeIf { sideTabs }
+                val barTab = currentTab.takeIf { !sideTabs && WindowInsets.ime.getBottom(LocalDensity.current) == 0 }
+                Row(
                     modifier = Modifier
                         //.statusBarsPadding()
-                        .conditional(tabShown == null) { navigationBarsPadding() }
                         .conditional(LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE) {
                             displayCutoutPadding()
-                        }
-                        .imePadding(),
+                        },
                 ) {
-                    Routes.AppNavHost(
+                    if (railTab != null) {
+                        SlimTabRail(railTab) { navController.openSlimTab(it) }
+                    }
+                    Column(
                         modifier = Modifier
                             .weight(1.0f)
-                            .conditional(tabShown != null) { consumeWindowInsets(WindowInsets.navigationBars) },
-                        navController = navController,
-                        startDestination = startDestination,
-                    )
-                    PreviewKeyboardField(previewFieldController)
-                    if (tabShown != null) {
-                        SlimTabBar(tabShown) { navController.openSlimTab(it) }
+                            // The rail has taken the inset on its side.
+                            .conditional(railTab != null) {
+                                consumeWindowInsets(WindowInsets.navigationBars.only(WindowInsetsSides.Start))
+                            }
+                            .conditional(barTab == null) { navigationBarsPadding() }
+                            .imePadding(),
+                    ) {
+                        Routes.AppNavHost(
+                            modifier = Modifier
+                                .weight(1.0f)
+                                .conditional(barTab != null) { consumeWindowInsets(WindowInsets.navigationBars) },
+                            navController = navController,
+                            startDestination = startDestination,
+                        )
+                        PreviewKeyboardField(previewFieldController)
+                        if (barTab != null) {
+                            SlimTabBar(barTab) { navController.openSlimTab(it) }
+                        }
                     }
                 }
                 // Slim Dictate: no "What's new" tour or changelog popup (they promote upstream's paid services).

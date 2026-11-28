@@ -14,12 +14,16 @@
  * limitations under the License.
  */
 
+// Modified for Slim Dictate (see README.md).
+
 package dev.patrickgold.florisboard.lib.compose
 
 import android.app.Activity
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -32,11 +36,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import dev.patrickgold.florisboard.app.FlorisPreferenceModel
 import dev.patrickgold.florisboard.app.FlorisPreferenceStore
 import dev.patrickgold.florisboard.app.LocalNavController
@@ -164,7 +170,11 @@ private class FlorisScreenScopeImpl : FlorisScreenScope {
                 modifier = Modifier
                     .padding(innerPadding)
                     .fillMaxWidth()
-                    .then(scrollModifier),
+                    .then(scrollModifier)
+                    // Slim Dictate: one readable column on an unfolded foldable.
+                    .wrapContentWidth(Alignment.CenterHorizontally)
+                    .widthIn(max = 640.dp)
+                    .fillMaxWidth(),
                 iconSpaceReserved = iconSpaceReserved,
                 content = content,
             )

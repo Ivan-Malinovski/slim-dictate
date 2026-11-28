@@ -101,6 +101,11 @@ is deterministic. The single-call multimodal path gets the layout, not the tone.
 `SlimTab` in `SlimUi.kt`, which also holds the shared page, card, row and button pieces; use `SlimPage` for a new
 screen. Colours and the Figtree font are in `apptheme/SlimTheme.kt`. Decisions without Android are in
 `SlimScreenPlan` (unit tested).
+
+**Wide windows** (an unfolded foldable): from 600 dp the tabs are a rail at the side (`SlimTabRail`), and pages split
+into two columns with `SlimColumns` where the content is wide enough. `SlimColumns` composes the same way in both
+shapes, so folding keeps state. `SlimPage` and upstream's `FlorisScreen` and the setup keep their content to a centred
+column of limited width. Check both shapes after changing a screen.
 - Home (`settings/HomeScreen.kt`): status, add a word or shortcut, copy the last dictation, history, time saved. It
   shows no history list on purpose.
 - Dictionary (`SlimDictionaryScreen`): custom words and shortcuts (custom mappings). The on-phone speech models take

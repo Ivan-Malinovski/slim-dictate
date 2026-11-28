@@ -66,6 +66,7 @@ import dev.patrickgold.florisboard.app.settings.slim.LastDictation
 import dev.patrickgold.florisboard.app.settings.slim.SlimButton
 import dev.patrickgold.florisboard.app.settings.slim.SlimCard
 import dev.patrickgold.florisboard.app.settings.slim.SlimChevron
+import dev.patrickgold.florisboard.app.settings.slim.SlimColumns
 import dev.patrickgold.florisboard.app.settings.slim.SlimGroup
 import dev.patrickgold.florisboard.app.settings.slim.SlimPage
 import dev.patrickgold.florisboard.app.settings.slim.SlimRow
@@ -122,75 +123,82 @@ fun HomeScreen() = SlimPage {
         }
     }
 
-    // Settings that could not be read at start were kept instead of written over (#383). This is the way back
-    // to them, offered until they are restored or discarded.
-    SettingsRecoveryCard()
-    SetupCard(status)
+    SlimColumns(
+        start = {
+            // Settings that could not be read at start were kept instead of written over (#383). This is the way back
+            // to them, offered until they are restored or discarded.
+            SettingsRecoveryCard()
+            SetupCard(status)
 
-    // Hidden by dragging the button to the bottom of the screen: say so, and offer the way back.
-    if (snoozed) {
-        val scope = rememberCoroutineScope()
-        SlimCard(modifier = Modifier.padding(top = 20.dp), soft = true) {
-            Text(
-                "The button is hidden until ${DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(snoozeUntil))}",
-                fontSize = 18.sp,
-                lineHeight = 24.sp,
-                fontWeight = FontWeight.Bold,
-            )
-            SlimButton(
-                "Show it now",
-                onClick = { scope.launch { prefs.dictate.floatingButtonSnoozeUntil.set(0L) } },
-                modifier = Modifier.padding(top = 14.dp),
-            )
-        }
-    }
+            // Hidden by dragging the button to the bottom of the screen: say so, and offer the way back.
+            if (snoozed) {
+                val scope = rememberCoroutineScope()
+                SlimCard(modifier = Modifier.padding(top = 20.dp), soft = true) {
+                    Text(
+                        "The button is hidden until ${DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(snoozeUntil))}",
+                        fontSize = 18.sp,
+                        lineHeight = 24.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    SlimButton(
+                        "Show it now",
+                        onClick = { scope.launch { prefs.dictate.floatingButtonSnoozeUntil.set(0L) } },
+                        modifier = Modifier.padding(top = 14.dp),
+                    )
+                }
+            }
 
-    SlimCard(modifier = Modifier.padding(top = 24.dp)) {
-        Text(
-            "Got a word wrong?",
-            modifier = Modifier.semantics { heading() },
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold,
-        )
-        Text(
-            "Teach it once, so it gets it right next time.",
-            modifier = Modifier.padding(top = 6.dp),
-            fontSize = 15.sp,
-            lineHeight = 22.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            SlimButton(
-                "Add a word",
-                onClick = {
-                    navController.openSlimTab(SlimTab.Dictionary, Routes.Settings.SlimDictionary(tab = 0, add = true))
-                },
-                modifier = Modifier.weight(1f),
-            )
-            SlimButton(
-                "Add a shortcut",
-                onClick = {
-                    navController.openSlimTab(SlimTab.Dictionary, Routes.Settings.SlimDictionary(tab = 1, add = true))
-                },
-                modifier = Modifier.weight(1f),
-                quiet = true,
-            )
-        }
-    }
+            SlimCard(modifier = Modifier.padding(top = 20.dp)) {
+                Text(
+                    "Got a word wrong?",
+                    modifier = Modifier.semantics { heading() },
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    "Teach it once, so it gets it right next time.",
+                    modifier = Modifier.padding(top = 6.dp),
+                    fontSize = 15.sp,
+                    lineHeight = 22.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    SlimButton(
+                        "Add a word",
+                        onClick = {
+                            navController.openSlimTab(SlimTab.Dictionary, Routes.Settings.SlimDictionary(tab = 0, add = true))
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                    SlimButton(
+                        "Add a shortcut",
+                        onClick = {
+                            navController.openSlimTab(SlimTab.Dictionary, Routes.Settings.SlimDictionary(tab = 1, add = true))
+                        },
+                        modifier = Modifier.weight(1f),
+                        quiet = true,
+                    )
+                }
+            }
+        },
+        end = {
+            SlimGroup(modifier = Modifier.padding(top = 12.dp)) {
+                CopyLastRow()
+                SlimRow(
+                    "History",
+                    onClick = { navController.navigate(Routes.Settings.DictateHistory) },
+                    icon = Icons.Outlined.History,
+                )
+            }
 
-    SlimGroup(modifier = Modifier.padding(top = 12.dp)) {
-        CopyLastRow()
-        SlimRow(
-            "History",
-            onClick = { navController.navigate(Routes.Settings.DictateHistory) },
-            icon = Icons.Outlined.History,
-        )
-    }
-
-    StatsCard()
+            StatsCard()
+        },
+        // The first card starts 20 down, the group beside it 12.
+        endShift = 8.dp,
+    )
 }
 
 /** Whether the floating button is switched on; a tap opens its settings. */

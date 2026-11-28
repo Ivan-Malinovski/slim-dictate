@@ -15,7 +15,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -71,7 +70,9 @@ import dev.patrickgold.florisboard.app.LocalNavController
 import dev.patrickgold.florisboard.app.Routes
 import dev.patrickgold.florisboard.app.settings.slim.SlimButton
 import dev.patrickgold.florisboard.app.settings.slim.SlimCard
+import dev.patrickgold.florisboard.app.settings.slim.SlimColumns
 import dev.patrickgold.florisboard.app.settings.slim.SlimGroup
+import dev.patrickgold.florisboard.app.settings.slim.SlimNotice
 import dev.patrickgold.florisboard.app.settings.slim.SlimPage
 import dev.patrickgold.florisboard.app.settings.slim.SlimRow
 import dev.patrickgold.florisboard.app.settings.slim.SlimScreenPlan
@@ -115,46 +116,49 @@ fun DictateStylesScreen() = SlimPage(
     // A tone the user wrote is not dropped on one tap: this holds the choice until they confirm it.
     var replacing by remember { mutableStateOf<ToneChoice?>(null) }
 
-    ToneNeedsAi()
-
-    FlowRow(
-        modifier = Modifier.fillMaxWidth().padding(top = 20.dp).selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        styles.items.forEachIndexed { i, item ->
-            val selected = i == index
-            Surface(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .selectable(selected = selected, role = Role.Tab, onClick = { chosen = i }),
-                shape = CircleShape,
-                color = if (selected) colors.onSurface else colors.surfaceContainer,
-                contentColor = if (selected) colors.background else colors.onSurface,
-                border = BorderStroke(1.dp, if (selected) colors.onSurface else colors.outlineVariant),
-            ) {
-                Box(
-                    modifier = Modifier.heightIn(min = 44.dp).padding(horizontal = 18.dp),
-                    contentAlignment = Alignment.Center,
+    @Composable
+    fun StyleChips() {
+        FlowRow(
+            modifier = Modifier.fillMaxWidth().padding(top = 20.dp).selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            styles.items.forEachIndexed { i, item ->
+                val selected = i == index
+                Surface(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .selectable(selected = selected, role = Role.Tab, onClick = { chosen = i }),
+                    shape = CircleShape,
+                    color = if (selected) colors.onSurface else colors.surfaceContainer,
+                    contentColor = if (selected) colors.background else colors.onSurface,
+                    border = BorderStroke(1.dp, if (selected) colors.onSurface else colors.outlineVariant),
                 ) {
-                    Text(item.name.ifBlank { "Untitled" }, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Box(
+                        modifier = Modifier.heightIn(min = 44.dp).padding(horizontal = 18.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(item.name.ifBlank { "Untitled" }, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
-        }
-        Surface(
-            onClick = { navController.navigate(Routes.Settings.DictateStyleEdit(-1)) },
-            modifier = Modifier.size(44.dp),
-            shape = CircleShape,
-            color = colors.background,
-            border = BorderStroke(1.dp, colors.outlineVariant),
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.Add, contentDescription = "Add an app", modifier = Modifier.size(20.dp))
+            Surface(
+                onClick = { navController.navigate(Routes.Settings.DictateStyleEdit(-1)) },
+                modifier = Modifier.size(44.dp),
+                shape = CircleShape,
+                color = colors.background,
+                border = BorderStroke(1.dp, colors.outlineVariant),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Add, contentDescription = "Add an app", modifier = Modifier.size(20.dp))
+                }
             }
         }
     }
 
     if (style == null) {
+        ToneNeedsAi()
+        StyleChips()
         SlimCard(modifier = Modifier.padding(top = 20.dp)) {
             Text("No apps yet", fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Text(
@@ -178,54 +182,54 @@ fun DictateStylesScreen() = SlimPage(
         scope.launch { prefs.dictate.appStyles.set(styles.set(index, updated)) }
     }
 
-    if (!style.enabled) {
-        SlimCard(modifier = Modifier.padding(top = 16.dp), soft = true) {
-            Text(
-                "${style.name.ifBlank { "This style" }} is switched off",
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-            )
-            Text(
-                "Its apps get your words as you say them. Pick a tone to switch it on.",
-                modifier = Modifier.padding(top = 4.dp),
-                fontSize = 15.sp,
-                lineHeight = 22.sp,
-            )
-            SlimButton("Switch on", onClick = { write(style.copy(enabled = true)) }, modifier = Modifier.padding(top = 14.dp))
-        }
-    }
-
-    val current = SlimScreenPlan.toneOf(style)
-    Column(
-        modifier = Modifier.padding(top = 20.dp).selectableGroup(),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        for (choice in ToneChoice.entries) {
-            // The user's own tone is listed only while it is the one in use.
-            if (choice == ToneChoice.Own && current != ToneChoice.Own) continue
-            ToneCard(
-                label = choice.label,
-                example = if (choice == ToneChoice.Own) style.tone.trim() else choice.example,
-                selected = choice == current,
-                onClick = {
-                    when {
-                        choice == ToneChoice.Own -> navController.navigate(Routes.Settings.DictateStyleEdit(index))
-                        SlimScreenPlan.replacesOwnTone(style, choice) -> replacing = choice
-                        else -> write(SlimScreenPlan.withTone(style, choice))
-                    }
-                },
-            )
-        }
-    }
-
-    SlimGroup(modifier = Modifier.padding(top = 12.dp)) {
-        SlimRow("Write your own tone", onClick = { navController.navigate(Routes.Settings.DictateStyleEdit(index)) })
-        SlimRow(
-            "Apps and layout",
-            summary = summaryOf(style),
-            onClick = { navController.navigate(Routes.Settings.DictateStyleEdit(index)) },
-        )
-    }
+    SlimColumns(
+        start = {
+            ToneNeedsAi()
+            StyleChips()
+            if (!style.enabled) {
+                SlimNotice(
+                    "${style.name.ifBlank { "This style" }} is off. Pick a tone to turn it on.",
+                    action = "Turn on",
+                    onAction = { write(style.copy(enabled = true)) },
+                    modifier = Modifier.padding(top = 12.dp),
+                )
+            }
+        },
+        end = {
+            val current = SlimScreenPlan.toneOf(style)
+            Column(
+                modifier = Modifier.padding(top = 20.dp).selectableGroup(),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                for (choice in ToneChoice.entries) {
+                    // The user's own tone is listed only while it is the one in use.
+                    if (choice == ToneChoice.Own && current != ToneChoice.Own) continue
+                    ToneCard(
+                        label = choice.label,
+                        example = if (choice == ToneChoice.Own) style.tone.trim() else choice.example,
+                        selected = choice == current,
+                        onClick = {
+                            when {
+                                choice == ToneChoice.Own -> navController.navigate(Routes.Settings.DictateStyleEdit(index))
+                                SlimScreenPlan.replacesOwnTone(style, choice) -> replacing = choice
+                                else -> write(SlimScreenPlan.withTone(style, choice))
+                            }
+                        },
+                    )
+                }
+            }
+        },
+        below = {
+            SlimGroup(modifier = Modifier.padding(top = 12.dp)) {
+                SlimRow("Write your own tone", onClick = { navController.navigate(Routes.Settings.DictateStyleEdit(index)) })
+                SlimRow(
+                    "Apps and layout",
+                    summary = summaryOf(style),
+                    onClick = { navController.navigate(Routes.Settings.DictateStyleEdit(index)) },
+                )
+            }
+        },
+    )
 
     replacing?.let { choice ->
         JetPrefAlertDialog(
@@ -245,7 +249,7 @@ fun DictateStylesScreen() = SlimPage(
 
 /** A tone is written by a rewriting model. Says so when none can be asked, with the way to set one up. */
 @Composable
-private fun ColumnScope.ToneNeedsAi() {
+private fun ToneNeedsAi() {
     val prefs by FlorisPreferenceStore
     val navController = LocalNavController.current
     val rewordingOn by prefs.dictate.rewordingEnabled.collectAsState()
@@ -264,27 +268,18 @@ private fun ColumnScope.ToneNeedsAi() {
     val noModel = rewordingBlocker(account, preset, key) != null
     if (!noModel && rewordingOn) return
 
-    SlimCard(modifier = Modifier.padding(top = 20.dp), soft = true) {
-        Text("Tones need AI cleanup", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Text(
-            if (noModel) {
-                "An online AI model writes the tone. Connect an OpenRouter account to use it. " +
-                    "A sentence per line works without it."
-            } else {
-                "AI rewriting is switched off, so no tone is applied. A sentence per line still works."
-            },
-            modifier = Modifier.padding(top = 4.dp),
-            fontSize = 15.sp,
-            lineHeight = 22.sp,
-        )
-        SlimButton(
-            if (noModel) "Open Smart cleanup" else "Open rewriting settings",
-            onClick = {
-                navController.navigate(if (noModel) Routes.Settings.DictateJev else Routes.Settings.DictateRewording)
-            },
-            modifier = Modifier.padding(top = 14.dp),
-        )
-    }
+    SlimNotice(
+        if (noModel) {
+            "Tones need an OpenRouter account. A sentence per line works without it."
+        } else {
+            "AI rewriting is off, so no tone is applied. A sentence per line still works."
+        },
+        action = if (noModel) "Connect" else "Settings",
+        onAction = {
+            navController.navigate(if (noModel) Routes.Settings.DictateJev else Routes.Settings.DictateRewording)
+        },
+        modifier = Modifier.padding(top = 20.dp),
+    )
 }
 
 @Composable

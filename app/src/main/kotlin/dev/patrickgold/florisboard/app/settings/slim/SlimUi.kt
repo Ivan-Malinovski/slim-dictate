@@ -1,10 +1,12 @@
 // Added for Slim Dictate (see README.md).
-// The parts the redesigned screens are built from: a page without an app bar, cards, grouped rows, pill
-// buttons and the bottom tab bar. Colours come from the theme (SlimTheme.kt). Titles are literals.
+// The parts the redesigned screens are built from: a page without an app bar, its two columns on wide windows,
+// cards, grouped rows, pill buttons and the tabs (a bottom bar, or a rail at the side). Colours come from the
+// theme (SlimTheme.kt). Titles are literals.
 
 package dev.patrickgold.florisboard.app.settings.slim
 
 import android.app.Activity
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,15 +14,23 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -43,6 +53,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
@@ -52,6 +64,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -59,6 +73,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
@@ -100,6 +116,10 @@ fun NavController.openSlimTab(tab: SlimTab, route: Any = tab.route) {
     }
 }
 
+/** Whether the window is wide enough (an unfolded foldable, a tablet) for the tabs to move to the side. */
+@Composable
+fun slimSideTabs(): Boolean = SlimScreenPlan.sideTabs(LocalConfiguration.current.screenWidthDp)
+
 @Composable
 fun SlimTabBar(current: SlimTab, onSelect: (SlimTab) -> Unit) {
     val colors = MaterialTheme.colorScheme
@@ -114,53 +134,86 @@ fun SlimTabBar(current: SlimTab, onSelect: (SlimTab) -> Unit) {
                     .selectableGroup(),
             ) {
                 for (tab in SlimTab.entries) {
-                    val selected = tab == current
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(16.dp))
-                            .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(tab) }),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(width = 56.dp, height = 32.dp)
-                                .clip(CircleShape)
-                                .background(if (selected) colors.primaryContainer else Color.Transparent),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                tab.icon,
-                                contentDescription = null,
-                                modifier = Modifier.size(22.dp),
-                                tint = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
-                            )
-                        }
-                        Text(
-                            tab.label,
-                            fontSize = 12.sp,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (selected) colors.onSurface else colors.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                    SlimTabItem(tab, selected = tab == current, onSelect = onSelect, modifier = Modifier.weight(1f))
                 }
             }
         }
     }
 }
 
+/** The same tabs down the side of a wide window, centred where the thumbs are. */
+@Composable
+fun SlimTabRail(current: SlimTab, onSelect: (SlimTab) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(modifier = Modifier.fillMaxHeight(), color = colors.surfaceContainer) {
+        Row {
+            Column(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .windowInsetsPadding(
+                        WindowInsets.systemBars.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical),
+                    )
+                    .width(92.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 6.dp, vertical = 12.dp)
+                    .selectableGroup(),
+                verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
+            ) {
+                for (tab in SlimTab.entries) {
+                    SlimTabItem(tab, selected = tab == current, onSelect = onSelect, modifier = Modifier.fillMaxWidth())
+                }
+            }
+            VerticalDivider(thickness = 1.dp, color = colors.outlineVariant)
+        }
+    }
+}
+
+@Composable
+private fun SlimTabItem(tab: SlimTab, selected: Boolean, onSelect: (SlimTab) -> Unit, modifier: Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(tab) }),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(width = 56.dp, height = 32.dp)
+                .clip(CircleShape)
+                .background(if (selected) colors.primaryContainer else Color.Transparent),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                tab.icon,
+                contentDescription = null,
+                modifier = Modifier.size(22.dp),
+                tint = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
+            )
+        }
+        Text(
+            tab.label,
+            fontSize = 12.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            color = if (selected) colors.onSurface else colors.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
 /**
  * A scrolling page with a large [title] and no app bar. [onBack] adds a round back button, for pages that are
- * not a tab.
+ * not a tab. On a wide window the content stays centred and no wider than [maxWidth]; pages that split into
+ * [SlimColumns] keep the default, one-column pages ask for less.
  */
 @Composable
 fun SlimPage(
     title: String? = null,
     subtitle: String? = null,
     onBack: (() -> Unit)? = null,
+    maxWidth: Dp = 1000.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val context = LocalContext.current
@@ -186,6 +239,9 @@ fun SlimPage(
             .background(colors.background)
             .statusBarsPadding()
             .verticalScroll(rememberScrollState())
+            .wrapContentWidth(Alignment.CenterHorizontally)
+            .widthIn(max = maxWidth)
+            .fillMaxWidth()
             .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 28.dp),
     ) {
         if (onBack != null) {
@@ -225,6 +281,77 @@ fun SlimPage(
             )
         }
         content()
+    }
+}
+
+/**
+ * Two columns side by side where there is room, otherwise [start], [end] and [below] one under the other. Side by
+ * side, [below] follows [start]. [endShift] moves the second column to line its first item up with the first's.
+ * The three are composed the same way in both shapes, so folding the phone does not reset them.
+ */
+@Composable
+fun SlimColumns(
+    start: @Composable ColumnScope.() -> Unit,
+    end: @Composable ColumnScope.() -> Unit,
+    endShift: Dp = 0.dp,
+    below: @Composable ColumnScope.() -> Unit = {},
+) {
+    Layout(
+        contents = listOf<@Composable () -> Unit>(
+            { Column(content = start) },
+            { Column(content = end) },
+            { Column(content = below) },
+        ),
+        modifier = Modifier.fillMaxWidth(),
+    ) { (startParts, endParts, belowParts), constraints ->
+        val width = constraints.maxWidth
+        val sideBySide = SlimScreenPlan.twoColumns(width.toDp().value)
+        val gap = 24.dp.roundToPx()
+        val columnWidth = if (sideBySide) (width - gap) / 2 else width
+        val column = Constraints.fixedWidth(columnWidth)
+        val first = startParts.single().measure(column)
+        val second = endParts.single().measure(column)
+        val last = belowParts.single().measure(column)
+        if (sideBySide) {
+            val shift = endShift.roundToPx()
+            layout(width, maxOf(first.height + last.height, second.height + shift)) {
+                first.placeRelative(0, 0)
+                last.placeRelative(0, first.height)
+                second.placeRelative(columnWidth + gap, shift)
+            }
+        } else {
+            layout(width, first.height + second.height + last.height) {
+                first.placeRelative(0, 0)
+                second.placeRelative(0, first.height)
+                last.placeRelative(0, first.height + second.height)
+            }
+        }
+    }
+}
+
+/** A quiet remark on why something here has no effect, with the way to change that. */
+@Composable
+fun SlimNotice(text: String, action: String, onAction: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = Color.Transparent,
+        border = BorderStroke(1.dp, colors.outlineVariant),
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text,
+                modifier = Modifier.weight(1f).padding(vertical = 6.dp),
+                fontSize = 14.sp,
+                lineHeight = 19.sp,
+                color = colors.onSurfaceVariant,
+            )
+            TextButton(onClick = onAction) { Text(action, fontWeight = FontWeight.Bold) }
+        }
     }
 }
 

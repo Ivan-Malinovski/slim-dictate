@@ -39,6 +39,7 @@ import dev.patrickgold.florisboard.app.FlorisPreferenceStore
 import dev.patrickgold.florisboard.app.LocalNavController
 import dev.patrickgold.florisboard.app.settings.slim.SlimButton
 import dev.patrickgold.florisboard.app.settings.slim.SlimCard
+import dev.patrickgold.florisboard.app.settings.slim.SlimColumns
 import dev.patrickgold.florisboard.app.settings.slim.SlimGroup
 import dev.patrickgold.florisboard.app.settings.slim.SlimPage
 import dev.patrickgold.florisboard.app.settings.slim.SlimRowShape
@@ -90,71 +91,78 @@ fun DictateJevScreen() {
             scope.launch { pref.set(value) }
         }
 
-        ExampleCard(
-            enabled = enabled,
-            connected = savedKey.isNotEmpty(),
-            onChange = { set(prefs.dictate.jevEnabled, it) },
+        SlimColumns(
+            start = {
+                ExampleCard(
+                    enabled = enabled,
+                    connected = savedKey.isNotEmpty(),
+                    onChange = { set(prefs.dictate.jevEnabled, it) },
+                )
+            },
+            end = {
+                SlimSectionLabel("What gets fixed")
+                SlimGroup {
+                    SlimSwitchRow(
+                        "Ums and uhs",
+                        summary = "Cuts them and stutters without rewriting. Off: the AI model does it.",
+                        checked = fillers,
+                        enabled = enabled,
+                        onCheckedChange = { set(prefs.dictate.jevHybrid, it) },
+                    )
+                    SlimSwitchRow(
+                        "Names",
+                        summary = "Fixes names it heard wrong",
+                        checked = names,
+                        enabled = enabled,
+                        onCheckedChange = { set(prefs.dictate.jevTermRepair, it) },
+                    )
+                    SlimSwitchRow(
+                        "Look at names on screen",
+                        summary = "Helps spell them. Only names that match what you said are sent.",
+                        checked = screen,
+                        enabled = enabled && names,
+                        onCheckedChange = { set(prefs.dictate.jevScreenVocab, it) },
+                    )
+                    SlimSwitchRow(
+                        "Learn new names",
+                        summary = "A name on your screen is saved after three fixes",
+                        checked = learn,
+                        enabled = enabled && names && screen,
+                        onCheckedChange = { set(prefs.dictate.jevLearnWords, it) },
+                    )
+                    SlimSwitchRow(
+                        "Afternoon times",
+                        summary = "“Four thirty” becomes 16:30, unless you say a.m.",
+                        checked = times,
+                        enabled = enabled,
+                        onCheckedChange = { set(prefs.dictate.jevTimes, it) },
+                    )
+                }
+
+                // These two work on the phone, with or without the rest.
+                SlimSectionLabel("Voice commands")
+                SlimGroup {
+                    WordCommand(
+                        title = "End with this to throw it away",
+                        hint = "cancel, annuller",
+                        enabledPref = prefs.dictate.cancelWordEnabled,
+                        wordsPref = prefs.dictate.cancelWords,
+                    )
+                    WordCommand(
+                        title = "End with this to send it",
+                        summary = "The word is removed and Enter is pressed",
+                        hint = "submit",
+                        enabledPref = prefs.dictate.submitWordEnabled,
+                        wordsPref = prefs.dictate.submitWord,
+                    )
+                }
+            },
+            endShift = (-4).dp,
+            below = {
+                SlimSectionLabel("AI cleanup")
+                AccountCard(savedKey)
+            },
         )
-
-        SlimSectionLabel("What gets fixed")
-        SlimGroup {
-            SlimSwitchRow(
-                "Ums and uhs",
-                summary = "Cuts them and stutters without rewriting. Off: the AI model does it.",
-                checked = fillers,
-                enabled = enabled,
-                onCheckedChange = { set(prefs.dictate.jevHybrid, it) },
-            )
-            SlimSwitchRow(
-                "Names",
-                summary = "Fixes names it heard wrong",
-                checked = names,
-                enabled = enabled,
-                onCheckedChange = { set(prefs.dictate.jevTermRepair, it) },
-            )
-            SlimSwitchRow(
-                "Look at names on screen",
-                summary = "Helps spell them. Only names that match what you said are sent.",
-                checked = screen,
-                enabled = enabled && names,
-                onCheckedChange = { set(prefs.dictate.jevScreenVocab, it) },
-            )
-            SlimSwitchRow(
-                "Learn new names",
-                summary = "A name on your screen is saved after three fixes",
-                checked = learn,
-                enabled = enabled && names && screen,
-                onCheckedChange = { set(prefs.dictate.jevLearnWords, it) },
-            )
-            SlimSwitchRow(
-                "Afternoon times",
-                summary = "“Four thirty” becomes 16:30, unless you say a.m.",
-                checked = times,
-                enabled = enabled,
-                onCheckedChange = { set(prefs.dictate.jevTimes, it) },
-            )
-        }
-
-        // These two work on the phone, with or without the rest.
-        SlimSectionLabel("Voice commands")
-        SlimGroup {
-            WordCommand(
-                title = "End with this to throw it away",
-                hint = "cancel, annuller",
-                enabledPref = prefs.dictate.cancelWordEnabled,
-                wordsPref = prefs.dictate.cancelWords,
-            )
-            WordCommand(
-                title = "End with this to send it",
-                summary = "The word is removed and Enter is pressed",
-                hint = "submit",
-                enabledPref = prefs.dictate.submitWordEnabled,
-                wordsPref = prefs.dictate.submitWord,
-            )
-        }
-
-        SlimSectionLabel("AI cleanup")
-        AccountCard(savedKey)
     }
 }
 
@@ -281,7 +289,8 @@ private fun ColumnScope.AccountCard(savedKey: String) {
 
     SlimCard {
         Text(
-            "The smartest fixes run online with your own OpenRouter account. Your text is sent there.",
+            "Everything under “What gets fixed” runs online with your own OpenRouter account. Your text " +
+                "is sent there. Voice commands work without it.",
             fontSize = 15.sp,
             lineHeight = 22.sp,
         )

@@ -30,6 +30,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
@@ -133,7 +135,14 @@ fun SlimOnboardingScreen(requestedStep: Int, single: Boolean) {
 
     BackHandler(enabled = !single && index > 0) { goTo(steps[index - 1]) }
 
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            // Kept to one readable column on an unfolded foldable.
+            .wrapContentWidth(Alignment.CenterHorizontally)
+            .widthIn(max = 600.dp),
+    ) {
         SetupHeader(
             index = index,
             showBack = single || index > 0,

@@ -116,4 +116,14 @@ class SlimScreenPlanTest {
         assertFalse(SlimScreenPlan.replacesOwnTone(own, ToneChoice.Own))
         assertFalse(SlimScreenPlan.replacesOwnTone(plain, ToneChoice.Casual))
     }
+
+    @Test
+    fun aFoldedPhoneKeepsOneColumnAndAnUnfoldedOneSplits() {
+        // The Fold8's cover screen, then its inner screen upright and on its side, less the rail and the margins.
+        assertFalse(SlimScreenPlan.sideTabs(555))
+        assertFalse(SlimScreenPlan.twoColumns(515f))
+        assertTrue(SlimScreenPlan.sideTabs(704))
+        assertTrue(SlimScreenPlan.twoColumns(572f))
+        assertTrue(SlimScreenPlan.twoColumns(805f))
+    }
 }

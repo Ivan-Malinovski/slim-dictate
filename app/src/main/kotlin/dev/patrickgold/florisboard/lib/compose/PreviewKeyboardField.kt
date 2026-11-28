@@ -14,22 +14,31 @@
  * limitations under the License.
  */
 
+// Modified for Slim Dictate (see README.md).
+
 package dev.patrickgold.florisboard.lib.compose
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Keyboard
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -39,11 +48,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -94,58 +103,75 @@ fun PreviewKeyboardField(
         exit = PreviewExitTransition,
     ) {
         SelectionContainer {
-            TextField(
-                modifier = modifier
-                    .height(56.dp)
-                    .fillMaxWidth()
-                    .onPreviewKeyEvent { event ->
-                        if (event.key == Key.Back) {
-                            focusManager.clearFocus()
-                        }
-                        false
-                    }
-                    .focusRequester(controller.focusRequester),
-                value = controller.text,
-                onValueChange = { controller.text = it },
-                textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.ContentOrLtr),
-                placeholder = {
-                    Text(
-                        text = hint,
-                        overflow = TextOverflow.Ellipsis,
-                        maxLines = 1,
-                    )
-                },
-                trailingIcon = {
-                    Row {
-                        IconButton(onClick = {
-                            if (!InputMethodUtils.showImePicker(context)) {
-                                context.showShortToastSync("Error: InputMethodManager service not available!")
+            // Slim Dictate: a floating pill, clear of the edges, instead of a bar across the whole width.
+            Box(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Surface(
+                    modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(),
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    shadowElevation = 6.dp,
+                ) {
+                    TextField(
+                        modifier = modifier
+                            .padding(start = 8.dp, end = 4.dp)
+                            .height(56.dp)
+                            .fillMaxWidth()
+                            .onPreviewKeyEvent { event ->
+                                if (event.key == Key.Back) {
+                                    focusManager.clearFocus()
+                                }
+                                false
                             }
-                        }) {
-                            Icon(
-                                imageVector = Icons.Default.Keyboard,
-                                contentDescription = null,
+                            .focusRequester(controller.focusRequester),
+                        value = controller.text,
+                        onValueChange = { controller.text = it },
+                        textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.ContentOrLtr),
+                        placeholder = {
+                            Text(
+                                text = hint,
+                                overflow = TextOverflow.Ellipsis,
+                                maxLines = 1,
                             )
-                        }
-                    }
-                },
-                keyboardActions = KeyboardActions(
-                    onDone = { focusManager.clearFocus() },
-                ),
-                // The keyboard capitalises a sentence only where the field asks for it. Without this the
-                // one field for trying settings out was the one place that never did.
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.Sentences,
-                    autoCorrectEnabled = true,
-                ),
-                singleLine = true,
-                shape = RectangleShape,
-                colors = TextFieldDefaults.colors(
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent,
-                    disabledIndicatorColor = Color.Transparent,
-                ),
-            )
+                        },
+                        trailingIcon = {
+                            Row {
+                                FilledTonalIconButton(onClick = {
+                                    if (!InputMethodUtils.showImePicker(context)) {
+                                        context.showShortToastSync("Error: InputMethodManager service not available!")
+                                    }
+                                }) {
+                                    Icon(
+                                        imageVector = Icons.Default.Keyboard,
+                                        contentDescription = null,
+                                    )
+                                }
+                            }
+                        },
+                        keyboardActions = KeyboardActions(
+                            onDone = { focusManager.clearFocus() },
+                        ),
+                        // The keyboard capitalises a sentence only where the field asks for it. Without this the
+                        // one field for trying settings out was the one place that never did.
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Sentences,
+                            autoCorrectEnabled = true,
+                        ),
+                        singleLine = true,
+                        shape = CircleShape,
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = Color.Transparent,
+                            unfocusedContainerColor = Color.Transparent,
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent,
+                            disabledIndicatorColor = Color.Transparent,
+                        ),
+                    )
+                }
+            }
         }
     }
 }

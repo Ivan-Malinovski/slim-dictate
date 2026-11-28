@@ -7,11 +7,11 @@ package dev.patrickgold.florisboard.app.settings.slim
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -67,7 +67,7 @@ fun SlimDictionaryScreen(startTab: Int, add: Boolean) = SlimPage(
         options = listOf("My words", "Shortcuts"),
         selected = tab,
         onSelect = { tab = it },
-        modifier = Modifier.padding(top = 20.dp),
+        modifier = Modifier.padding(top = 20.dp).widthIn(max = 480.dp),
     )
     if (tab == 0) {
         Words(startAdding = addPending, onAddStarted = { addPending = false })
@@ -77,7 +77,7 @@ fun SlimDictionaryScreen(startTab: Int, add: Boolean) = SlimPage(
 }
 
 @Composable
-private fun ColumnScope.Words(startAdding: Boolean, onAddStarted: () -> Unit) {
+private fun Words(startAdding: Boolean, onAddStarted: () -> Unit) {
     val prefs by FlorisPreferenceStore
     val context = LocalContext.current
     val navController = LocalNavController.current
@@ -140,94 +140,94 @@ private fun ColumnScope.Words(startAdding: Boolean, onAddStarted: () -> Unit) {
         }
     }
 
-    if (!used) {
-        SlimCard(modifier = Modifier.padding(top = 16.dp), soft = true) {
-            Text("Words need Smart cleanup", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            Text(
-                "The speech engine on your phone cannot take a word list. To use these words, turn on name " +
-                    "fixing in Smart cleanup and connect an OpenRouter account. Shortcuts work without it.",
-                modifier = Modifier.padding(top = 4.dp),
-                fontSize = 15.sp,
-                lineHeight = 22.sp,
-            )
-            SlimButton(
-                "Open Smart cleanup",
-                onClick = { navController.navigate(Routes.Settings.DictateJev) },
-                modifier = Modifier.padding(top = 14.dp),
-            )
-        }
-    }
+    SlimColumns(
+        start = {
+            if (!used) {
+                SlimNotice(
+                    "Your phone's speech engine needs Smart cleanup, with an OpenRouter account, to use these words.",
+                    action = "Set up",
+                    onAction = { navController.navigate(Routes.Settings.DictateJev) },
+                    modifier = Modifier.padding(top = 16.dp),
+                )
+            }
 
-    SlimSectionLabel("Add a name or word")
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        TextField(
-            value = input,
-            onValueChange = { input = it },
-            modifier = Modifier.weight(1f).focusRequester(focus),
-            singleLine = true,
-            placeholder = { Text("For example, Siobhan") },
-            shape = RoundedCornerShape(18.dp),
-            colors = TextFieldDefaults.colors(
-                focusedContainerColor = colors.surfaceContainer,
-                unfocusedContainerColor = colors.surfaceContainer,
-                focusedIndicatorColor = Color.Transparent,
-                unfocusedIndicatorColor = Color.Transparent,
-            ),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { addWords() }),
-        )
-        SlimButton("Add", onClick = { addWords() }, enabled = input.isNotBlank())
-    }
-
-    if (words.isNotEmpty()) {
-        SlimGroup(modifier = Modifier.padding(top = 16.dp)) {
-            words.forEach { word ->
-                Surface(modifier = Modifier.fillMaxWidth(), shape = SlimRowShape, color = colors.surfaceContainer) {
-                    Row(
-                        modifier = Modifier.heightIn(min = 60.dp).padding(start = 18.dp, end = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(word, modifier = Modifier.weight(1f), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                        IconButton(onClick = { remove(word) }) {
-                            Icon(
-                                Icons.Default.Close,
-                                contentDescription = "Remove $word",
-                                tint = colors.onSurfaceVariant,
-                            )
+            SlimSectionLabel("Add a name or word")
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                TextField(
+                    value = input,
+                    onValueChange = { input = it },
+                    modifier = Modifier.weight(1f).focusRequester(focus),
+                    singleLine = true,
+                    placeholder = { Text("For example, Siobhan") },
+                    shape = RoundedCornerShape(18.dp),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = colors.surfaceContainer,
+                        unfocusedContainerColor = colors.surfaceContainer,
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                    ),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { addWords() }),
+                )
+                SlimButton("Add", onClick = { addWords() }, enabled = input.isNotBlank())
+            }
+        },
+        end = {
+            SlimSectionLabel("Your words")
+            if (words.isEmpty()) {
+                EmptyList("No words yet. The ones you add show up here.")
+            } else {
+                SlimGroup {
+                    words.forEach { word ->
+                        Surface(modifier = Modifier.fillMaxWidth(), shape = SlimRowShape, color = colors.surfaceContainer) {
+                            Row(
+                                modifier = Modifier.heightIn(min = 60.dp).padding(start = 18.dp, end = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(word, modifier = Modifier.weight(1f), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                                IconButton(onClick = { remove(word) }) {
+                                    Icon(
+                                        Icons.Default.Close,
+                                        contentDescription = "Remove $word",
+                                        tint = colors.onSurfaceVariant,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             }
-        }
-    }
+        },
+        below = {
+            // Learning takes names read from the screen, so it needs every one of these.
+            if (cleanupOn && nameFixOn && screenNamesOn && learningOn && hasKey) {
+                SlimCard(modifier = Modifier.padding(top = 12.dp), soft = true) {
+                    Text("It learns as you go", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        "When a name on your screen has been fixed three times, it gets added here.",
+                        modifier = Modifier.padding(top = 4.dp),
+                        fontSize = 15.sp,
+                        lineHeight = 22.sp,
+                    )
+                }
+            }
 
-    // Learning takes names read from the screen, so it needs every one of these.
-    if (cleanupOn && nameFixOn && screenNamesOn && learningOn && hasKey) {
-        SlimCard(modifier = Modifier.padding(top = 12.dp), soft = true) {
-            Text("It learns as you go", fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            Text(
-                "When a name on your screen has been fixed three times, it gets added here.",
-                modifier = Modifier.padding(top = 4.dp),
-                fontSize = 15.sp,
-                lineHeight = 22.sp,
+            SlimRow(
+                "Edit as text, import or export",
+                onClick = { navController.navigate(Routes.Settings.DictateCustomWords) },
+                modifier = Modifier.padding(top = 12.dp),
+                shape = RoundedCornerShape(22.dp),
             )
-        }
-    }
-
-    SlimRow(
-        "Edit as text, import or export",
-        onClick = { navController.navigate(Routes.Settings.DictateCustomWords) },
-        modifier = Modifier.padding(top = 12.dp),
-        shape = RoundedCornerShape(22.dp),
+        },
     )
 }
 
 @Composable
-private fun ColumnScope.Shortcuts(startAdding: Boolean, onAddStarted: () -> Unit) {
+private fun Shortcuts(startAdding: Boolean, onAddStarted: () -> Unit) {
     val prefs by FlorisPreferenceStore
     val navController = LocalNavController.current
     val scope = rememberCoroutineScope()
@@ -247,47 +247,59 @@ private fun ColumnScope.Shortcuts(startAdding: Boolean, onAddStarted: () -> Unit
         scope.launch { prefs.dictate.customMappings.set(updated) }
     }
 
-    Text(
-        "Say the short phrase. Slim Dictate types the long one.",
-        modifier = Modifier.padding(start = 4.dp, top = 20.dp),
-        fontSize = 15.sp,
-        lineHeight = 22.sp,
-        color = colors.onSurfaceVariant,
-    )
-    if (mappings.items.isNotEmpty()) {
-        SlimGroup(modifier = Modifier.padding(top = 12.dp)) {
-            mappings.items.forEachIndexed { index, mapping ->
-                Surface(
-                    onClick = { editing = index },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = SlimRowShape,
-                    color = colors.surfaceContainer,
-                ) {
-                    Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
-                        Text("You say “${mapping.from}”", fontSize = 14.sp, color = colors.onSurfaceVariant)
-                        Text(
-                            mapping.to.ifBlank { "Nothing (the words are removed)" },
-                            modifier = Modifier.padding(top = 4.dp),
-                            fontSize = 17.sp,
-                            lineHeight = 23.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
+    SlimColumns(
+        start = {
+            Text(
+                "Say the short phrase. Slim Dictate types the long one.",
+                modifier = Modifier.padding(start = 4.dp, top = 20.dp),
+                fontSize = 15.sp,
+                lineHeight = 22.sp,
+                color = colors.onSurfaceVariant,
+            )
+        },
+        end = {
+            if (mappings.items.isEmpty()) {
+                EmptyList("No shortcuts yet.", modifier = Modifier.padding(top = 12.dp))
+            } else {
+                SlimGroup(modifier = Modifier.padding(top = 12.dp)) {
+                    mappings.items.forEachIndexed { index, mapping ->
+                        Surface(
+                            onClick = { editing = index },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = SlimRowShape,
+                            color = colors.surfaceContainer,
+                        ) {
+                            Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
+                                Text("You say “${mapping.from}”", fontSize = 14.sp, color = colors.onSurfaceVariant)
+                                Text(
+                                    mapping.to.ifBlank { "Nothing (the words are removed)" },
+                                    modifier = Modifier.padding(top = 4.dp),
+                                    fontSize = 17.sp,
+                                    lineHeight = 23.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                        }
                     }
                 }
             }
-        }
-    }
-    SlimButton(
-        "New shortcut",
-        onClick = { editing = -1 },
-        modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
-        icon = Icons.Default.Add,
-    )
-    SlimRow(
-        "Search, import or export",
-        onClick = { navController.navigate(Routes.Settings.DictateMappings) },
-        modifier = Modifier.padding(top = 12.dp),
-        shape = RoundedCornerShape(22.dp),
+        },
+        // The explanation starts 20 down, the list beside it 12.
+        endShift = 8.dp,
+        below = {
+            SlimButton(
+                "New shortcut",
+                onClick = { editing = -1 },
+                modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                icon = Icons.Default.Add,
+            )
+            SlimRow(
+                "Search, import or export",
+                onClick = { navController.navigate(Routes.Settings.DictateMappings) },
+                modifier = Modifier.padding(top = 12.dp),
+                shape = RoundedCornerShape(22.dp),
+            )
+        },
     )
 
     editing?.let { index ->
@@ -314,4 +326,15 @@ private fun ColumnScope.Shortcuts(startAdding: Boolean, onAddStarted: () -> Unit
             },
         )
     }
+}
+
+@Composable
+private fun EmptyList(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        modifier = modifier.padding(start = 4.dp),
+        fontSize = 15.sp,
+        lineHeight = 22.sp,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }

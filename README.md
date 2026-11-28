@@ -1,6 +1,6 @@
 # Slim Dictate
 
-Dictation in any Android app, from a floating button. Nothing else.
+Dictation in any Android app, from a floating button or your keyboard's microphone key. Nothing else.
 
 Slim Dictate is an unofficial fork of [Dictate](https://github.com/DevEmperor/DictateKeyboard) by
 [DevEmperor](https://github.com/DevEmperor), which is itself a fork of
@@ -48,20 +48,42 @@ have it. Use only one of the two pills at a time.
 
 Then, in the app:
 
-1. Allow the microphone.
-2. Switch on the accessibility service, listed as "Slim Dictate" (the card on the Home screen takes you there). It
-   draws the floating button and types into other apps. Android may first ask you to allow restricted settings for a
-   sideloaded app, under the app's system info page.
+1. Allow the microphone (the Home screen asks if it is missing).
+2. Switch on the accessibility service. This is recommended even if you only dictate from a keyboard; see below.
 3. Choose how to transcribe under AI providers: a cloud provider with your own API key, or an on-device model. A
    downloaded model is selected for you while the chosen provider has no key.
 4. Add your own [OpenRouter](https://openrouter.ai) key under AI providers to use rewording and Jev.
 
-Some banking apps warn about any sideloaded app that has an accessibility service. Switching the service off while
-you use such an app is the simple way around that.
+## The accessibility service
 
-## Voice input from keyboards and apps
+The Home screen shows a card until the service is on. Tap **Turn on**, then pick "Slim Dictate" in Android's list.
+For a sideloaded app Android may call it a restricted setting: open Slim Dictate's app info, tap the ⋮ menu, allow
+restricted settings, and try again.
 
-Besides the pill, keyboards and apps can ask Slim Dictate to dictate for them, as with upstream Dictate:
+| With the service on | Without it |
+|---|---|
+| The floating pill appears and types into the focused field | No pill |
+| SwiftKey dictations are inserted by Slim Dictate itself | Many apps silently lose the text |
+| The voice popup SwiftKey opens covers chat bubbles such as Messenger's | It opens hidden underneath them |
+| With an OpenRouter key, names on screen help to repair misheard ones | Only your custom words do |
+
+The service can read and write text in other apps, which is a lot of trust. What it reads is listed under
+[Privacy](#privacy). Some banking apps warn about any sideloaded app that has an accessibility service; switching it
+off while you use such an app is the simple way around that.
+
+## Use it with Microsoft SwiftKey
+
+1. In SwiftKey's settings, under **Rich input**, turn off **Multimodal Voice Typing** (SwiftKey's own voice typing).
+2. [Switch on the accessibility service](#the-accessibility-service).
+3. Tap SwiftKey's microphone in any text field. If Android asks which app to use, choose Slim Dictate.
+
+A card with live text opens at the bottom of the screen. It sends when you stop speaking, or at once when you tap it
+or its send button; the X cancels. The finished text is typed into the field, or copied to the clipboard if the app
+refuses it.
+
+## Other keyboards and apps
+
+Keyboards and apps can ask Slim Dictate to dictate for them, as with upstream Dictate:
 
 - **As a voice keyboard.** Enable "Slim Dictate voice input" in Android's on-screen keyboard settings. Keyboards
   such as HeliBoard then switch to it from their mic key. The pill is hidden while it is in use.
@@ -70,12 +92,8 @@ Besides the pill, keyboards and apps can ask Slim Dictate to dictate for them, a
   works only while Slim Dictate is already running, for example with the pill switched on.
 
 The keyboard decides whether it uses any of these. Gboard and Samsung Keyboard stick to their own or Google's voice
-input. For Microsoft SwiftKey, first turn off its own voice typing (Multimodal Voice Typing, under Rich input).
-With SwiftKey, also switch on the accessibility service: many apps lose the text SwiftKey is handed back, and a
-popup opens hidden behind chat bubbles such as Messenger's. With the service on, it shows the popup on top of
-everything and inserts the text itself (copying it to the clipboard if the app refuses it).
-The popup shows live text where the transcription provider supports it (see "Live text" below); the voice keyboard
-does not. "submit" is removed from the text but does not press Enter on these routes.
+input. The popup shows live text where the transcription provider supports it (see "Live text" below); the voice
+keyboard does not. "submit" is removed from the text but does not press Enter on these routes.
 
 ## Defaults
 

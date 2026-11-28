@@ -25,5 +25,5 @@
     android:canRetrieveWindowContent="true"
     android:isAccessibilityTool="true"
     android:notificationTimeout="0"
-    android:description="@string/dictate__accessibility_service_description"
-    android:summary="@string/dictate__accessibility_service_summary" />
+    android:description="@string/slim__accessibility_description"
+    android:summary="@string/slim__accessibility_summary" />

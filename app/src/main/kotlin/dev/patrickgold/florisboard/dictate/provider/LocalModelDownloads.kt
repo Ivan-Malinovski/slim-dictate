@@ -1,4 +1,6 @@
 /*
+ * Modified for Slim Dictate (see README.md).
+ *
  * Copyright (C) 2026 DevEmperor (Dictate)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -63,6 +65,8 @@ object LocalModelDownloads {
                         _state.update { it + (spec.id to cur.copy(percent = pct)) }
                     }
                 }
+                // Local addition: without a usable provider, the model just downloaded becomes the one used.
+                runCatching { OnDeviceDefault.apply(appContext) }
                 _state.update { it - spec.id }
                 _installedTick.update { it + 1 }
             } catch (_: CancellationException) {

@@ -33,15 +33,18 @@ import android.os.Looper
 import android.os.PersistableBundle
 import android.provider.Settings
 import android.os.Bundle
+import android.text.InputType
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import android.view.inputmethod.EditorInfo
+import androidx.annotation.RequiresApi
 import dev.patrickgold.florisboard.BuildConfig
 import dev.patrickgold.florisboard.R
 import dev.patrickgold.florisboard.app.FlorisPreferenceStore
 import dev.patrickgold.florisboard.dictate.DictateController
+import dev.patrickgold.florisboard.dictate.recognition.RecognitionOverlay
 import dev.patrickgold.florisboard.lib.devtools.flogDebug
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -69,6 +72,9 @@ class DictateAccessibilityService : AccessibilityService() {
     private val prefs by FlorisPreferenceStore
 
     private var bubble: DictateBubbleController? = null
+
+    // Slim Dictate: the voice popup shown for SwiftKey, while it is up.
+    private var voiceOverlay: RecognitionOverlay? = null
     private var isForeground = false
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -138,6 +144,19 @@ class DictateAccessibilityService : AccessibilityService() {
         mainHandler.removeCallbacks(focusUpdateRunnable)
         updateEditableFocus()
     }
+
+    // Slim Dictate: when a text field last connected to the keyboard (uptime ms), for SwiftKeyHandback.
+    @Volatile
+    private var editorStartedAt = 0L
+
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    override fun onCreateInputMethod(): android.accessibilityservice.InputMethod =
+        object : android.accessibilityservice.InputMethod(this) {
+            override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
+                super.onStartInput(attribute, restarting)
+                if (attribute.inputType != InputType.TYPE_NULL) editorStartedAt = SystemClock.uptimeMillis()
+            }
+        }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -1307,9 +1326,33 @@ class DictateAccessibilityService : AccessibilityService() {
     private fun Int.coerceForText(text: String): Int =
         if (this in 0..text.length) this else text.length
 
+    // Slim Dictate: see RecognitionOverlay.
+    private fun showVoiceOverlayNow(): Boolean {
+        voiceOverlay?.let { if (it.isBusy) return true else it.close() }
+        val overlay = RecognitionOverlay(this) { closed -> onVoiceOverlayClosed(closed) }
+        voiceOverlay = overlay
+        // The recording runs while another app is in front, so the microphone promotion comes first.
+        startMicForeground()
+        return overlay.show()
+    }
+
+    private fun onVoiceOverlayClosed(closed: RecognitionOverlay) {
+        if (voiceOverlay !== closed) return
+        voiceOverlay = null
+        // A dictation that outlives the popup, or that was in its way, keeps the promotion.
+        when (DictateController.state.value) {
+            is DictateController.UiState.Recording,
+            is DictateController.UiState.Transcribing,
+            is DictateController.UiState.Rewording,
+            -> Unit
+            else -> stopMicForeground()
+        }
+    }
+
     private fun clearInstance() {
         if (instance === this) {
             instance = null
+            voiceOverlay?.close()
             // A bubble dictation belongs to this service, and nothing else ends it now that the keyboard
             // window closing no longer does (#293). Before the bubble and the microphone foreground go,
             // so the recorder closes cleanly and the audio is kept rather than lost.
@@ -1348,7 +1391,8 @@ class DictateAccessibilityService : AccessibilityService() {
 
     /** Drops the microphone foreground state once the dictation has finished. */
     fun stopMicForeground() {
-        if (!isForeground) return
+        // Slim Dictate: the pill reports the idle moment before the voice popup's recording starts; keep it then.
+        if (!isForeground || voiceOverlay != null) return
         runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
         isForeground = false
     }
@@ -1594,6 +1638,15 @@ class DictateAccessibilityService : AccessibilityService() {
 
         /** The full text of the focused field, or empty when the service is unavailable. */
         fun fullText(): String = instance?.fullTextOfFocused() ?: ""
+
+        /** Slim Dictate: opens the voice popup over everything; false when that is not possible. Main thread. */
+        fun showVoiceOverlay(): Boolean = instance?.showVoiceOverlayNow() ?: false
+
+        /** Slim Dictate: when a text field last connected to the keyboard; 0 when unknown. */
+        fun inputStartedAt(): Long = instance?.editorStartedAt ?: 0L
+
+        /** Slim Dictate: whether a focused text field can be seen. Off the main thread. */
+        fun hasInputNode(): Boolean = instance?.dictationTarget() != null
 
         /** Visible on-screen text for the name vocabulary; empty when the service is unavailable. Off the main thread. */
         fun visibleTexts(): List<String> = instance?.visibleTextsNow() ?: emptyList()

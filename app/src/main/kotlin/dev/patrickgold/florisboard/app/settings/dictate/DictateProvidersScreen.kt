@@ -113,6 +113,7 @@ import dev.patrickgold.florisboard.dictate.provider.DictateApiException
 import dev.patrickgold.florisboard.dictate.provider.LocalModelCatalog
 import dev.patrickgold.florisboard.dictate.provider.ModelCatalog
 import dev.patrickgold.florisboard.dictate.provider.LocalModelManager
+import dev.patrickgold.florisboard.dictate.provider.OnDeviceDefault
 import dev.patrickgold.florisboard.dictate.provider.OpenAiCompatibleClient
 import dev.patrickgold.florisboard.dictate.provider.ProviderAccount
 import dev.patrickgold.florisboard.dictate.provider.ProviderAccounts
@@ -344,6 +345,7 @@ fun DictateProvidersScreen() = FlorisScreen {
         }
 
         editingId?.let { id ->
+            val context = LocalContext.current
             val preset = ProviderRegistry.byId(id)
             ProviderEditorDialog(
                 preset = preset,
@@ -376,6 +378,9 @@ fun DictateProvidersScreen() = FlorisScreen {
                         // again. Rewording is left alone in any case: the on-device engine has no chat
                         // side to offer.
                         scope.launch { prefs.dictate.transcriptionProviderId.set(id) }
+                    } else {
+                        // Local addition: a model picked here is used if the chosen provider has no key.
+                        scope.launch { OnDeviceDefault.apply(context, keyring) }
                     }
                     editingId = null
                     activateOnSave = false

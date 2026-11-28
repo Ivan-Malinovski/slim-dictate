@@ -1,4 +1,6 @@
 /*
+ * Modified for Slim Dictate (see README.md).
+ *
  * Copyright (C) 2026 DevEmperor (Dictate)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -12,12 +14,14 @@ package dev.patrickgold.florisboard.dictate.recognition
 
 import android.content.Context
 import android.speech.SpeechRecognizer
+import dev.patrickgold.florisboard.appContext
 import dev.patrickgold.florisboard.dictate.DictateController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -63,14 +67,26 @@ class RecognitionSession(
     private var stopping = false
     private var completed = false
 
+    /** Whether the controller accepted this request; until then a cancel has nothing to cancel. */
+    private var requested = false
+
     fun start() {
-        RecognitionBridge.register(this)
-        DictateController.startRecognition(appContext, sensitiveField)
         watchdog = scope.launch {
+            // Local addition: the popup can be what starts the process, and until the settings are loaded
+            // they read as defaults (a cloud provider without a key).
+            appContext.appContext().value.preferenceStoreLoaded.first { it }
+            // Registered first: the start reports its own failures through the bridge.
+            val previous = RecognitionBridge.register(this@RecognitionSession)
+            if (!DictateController.startRecognition(appContext, sensitiveField)) {
+                if (!completed) refuse(previous)
+                return@launch
+            }
+            requested = true
             val startedMs = System.currentTimeMillis()
             var speechStarted = false
             var lastLoudMs = 0L
             var ready = false
+            var lastLive = ""
             // Poll the level rather than collecting it: audioLevel is a StateFlow, and once the user goes
             // quiet it settles on a constant value (exactly 0f) and stops emitting — so a collect-driven
             // check would freeze exactly when the silence timer needs to run.
@@ -90,6 +106,18 @@ class RecognitionSession(
                         markBeginning()
                     }
                     lastLoudMs = now
+                }
+                // Live text moving counts as speech too (local addition): a quiet voice stays under the level.
+                val live = DictateController.interimText.value
+                if (live != lastLive) {
+                    lastLive = live
+                    if (live.isNotBlank()) {
+                        if (!speechStarted) {
+                            speechStarted = true
+                            markBeginning()
+                        }
+                        lastLoudMs = now
+                    }
                 }
                 val elapsed = now - startedMs
                 when {
@@ -113,6 +141,7 @@ class RecognitionSession(
      */
     fun resend(): Boolean {
         RecognitionBridge.register(this)
+        requested = true
         if (!DictateController.resendRecognition(appContext)) {
             RecognitionBridge.unregister(this)
             return false
@@ -125,10 +154,15 @@ class RecognitionSession(
     /** Stop capturing and transcribe; the outcome arrives asynchronously via [onOutcome]. */
     fun stop() {
         if (stopping || completed) return
+        // Stopped before anything was recorded: there is nothing to wait for.
+        if (!requested) {
+            refuse()
+            return
+        }
         stopping = true
         watchdog?.cancel()
         host.onEndOfSpeech()
-        DictateController.stopRecognition(appContext)
+        if (!DictateController.stopRecognition(appContext)) onOutcome("recordingFailed")
     }
 
     /** Abandon the recording without transcribing (the caller cancelled / went away). */
@@ -138,7 +172,18 @@ class RecognitionSession(
         watchdog?.cancel()
         scope.cancel()
         RecognitionBridge.unregister(this)
-        DictateController.cancelRecognition()
+        if (requested) DictateController.cancelRecognition()
+    }
+
+    /** Ends a request that did not start a recording. Leaves any dictation that is running alone. */
+    private fun refuse(previous: RecognitionSession? = null) {
+        completed = true
+        watchdog?.cancel()
+        RecognitionBridge.unregister(this)
+        // The dictation that was in the way still reports to its own session.
+        previous?.let { RecognitionBridge.register(it) }
+        host.onError(SpeechRecognizer.ERROR_CLIENT)
+        scope.cancel()
     }
 
     // --- RecognitionBridge callbacks -------------------------------------------------------------

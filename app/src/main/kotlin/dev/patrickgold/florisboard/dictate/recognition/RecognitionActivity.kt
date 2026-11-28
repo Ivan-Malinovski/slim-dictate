@@ -1,4 +1,6 @@
 /*
+ * Modified for Slim Dictate (see README.md).
+ *
  * Copyright (C) 2026 DevEmperor (Dictate)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -13,47 +15,38 @@ package dev.patrickgold.florisboard.dictate.recognition
 import android.content.Intent
 import android.os.Bundle
 import android.speech.RecognizerIntent
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
-import dev.patrickgold.florisboard.R
 import dev.patrickgold.florisboard.app.FlorisPreferenceStore
 import dev.patrickgold.florisboard.app.apptheme.FlorisAppTheme
 import dev.patrickgold.florisboard.dictate.DictateController
+import dev.patrickgold.florisboard.dictate.overlay.DictateAccessibilityService
 import dev.patrickgold.florisboard.dictate.ui.AudioReactiveCloudOrbView
 
 /**
  * The classic voice-input popup — `RecognizerIntent.ACTION_RECOGNIZE_SPEECH` (issue #67). Many keyboards
  * and apps launch this intent for their mic button (rather than binding [DictateRecognitionService]), so
- * this covers the broad case. Styled like Dictate itself: the audio-reactive cloud orb over an accent
- * glow, on the app's theme. It records + transcribes through the shared [RecognitionSession] and returns
- * the text via [RecognizerIntent.EXTRA_RESULTS]; the caller inserts it.
+ * this covers the broad case. A slim card at the bottom of the screen (local change) with the
+ * audio-reactive cloud orb and the live text, leaving the caller visible above it. It records and
+ * transcribes through the shared [RecognitionSession] and returns the text via
+ * [RecognizerIntent.EXTRA_RESULTS] for the caller to insert. A failure stays on the card with its reason.
+ * SwiftKey is the exception (local change): this activity only hands it to [RecognitionOverlay].
  */
 class RecognitionActivity : ComponentActivity() {
 
@@ -61,11 +54,27 @@ class RecognitionActivity : ComponentActivity() {
     private var orb: AudioReactiveCloudOrbView? = null
     private var finished = false
 
+    /** Why the request failed, while the card shows it. */
+    private var failure by mutableStateOf<DictateController.UiState.Error?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Local change: for SwiftKey the accessibility service shows the popup, in a window that also covers app
+        // overlays such as chat bubbles (an activity opens underneath those), and inserts the text itself.
+        if (SwiftKeyHandback.appliesTo(callingPackage, DictateAccessibilityService.isRunning) &&
+            DictateAccessibilityService.showVoiceOverlay()
+        ) {
+            finished = true
+            setResult(RESULT_CANCELED)
+            finish()
+            return
+        }
+        // The platform's translucent theme paints both system bars black, which would frame the caller.
+        window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+        val clear = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+        enableEdgeToEdge(statusBarStyle = clear, navigationBarStyle = clear)
         val cloud = AudioReactiveCloudOrbView(this)
         orb = cloud
-        session = RecognitionSession(applicationContext, host).also { it.start() }
 
         setContent {
             val prefs by FlorisPreferenceStore
@@ -77,88 +86,30 @@ class RecognitionActivity : ComponentActivity() {
                 RecognitionPopup(cloud, accent)
             }
         }
+        session = RecognitionSession(applicationContext, host).also { it.start() }
     }
 
     @Composable
     private fun RecognitionPopup(cloud: AudioReactiveCloudOrbView, accent: Color) {
-        val state by DictateController.state.collectAsState()
-        val level by DictateController.audioLevel.collectAsState()
-
-        val statusRes = when (state) {
-            is DictateController.UiState.Transcribing, is DictateController.UiState.Rewording ->
-                R.string.dictate__voice_input_transcribing
-            else -> R.string.dictate__voice_input_listening
-        }
-        val orbMode = when (state) {
-            is DictateController.UiState.Transcribing, is DictateController.UiState.Rewording ->
-                AudioReactiveCloudOrbView.Mode.THINKING
-            is DictateController.UiState.Error -> AudioReactiveCloudOrbView.Mode.ERROR
-            else -> AudioReactiveCloudOrbView.Mode.LISTENING
-        }
-
+        // Nothing dims the caller; a tap outside the card cancels.
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.45f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
-                ) { cancelAndFinish() },
-            contentAlignment = Alignment.Center,
+                ) { cancelAndFinish() }
+                .safeDrawingPadding(),
+            contentAlignment = Alignment.BottomCenter,
         ) {
-            Surface(
-                shape = RoundedCornerShape(32.dp),
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 3.dp,
-                shadowElevation = 16.dp,
-                modifier = Modifier
-                    .padding(32.dp)
-                    // Tap the card/orb to send now; auto-stop on silence still applies.
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                    ) { session?.stop() },
-            ) {
-                Column(
-                    modifier = Modifier.padding(start = 32.dp, top = 28.dp, end = 32.dp, bottom = 40.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(200.dp)) {
-                        // Accent halo behind the orb.
-                        Box(
-                            modifier = Modifier
-                                .size(200.dp)
-                                .clip(RoundedCornerShape(100.dp))
-                                .background(
-                                    Brush.radialGradient(
-                                        colors = listOf(accent.copy(alpha = 0.35f), Color.Transparent),
-                                    ),
-                                ),
-                        )
-                        AndroidView(
-                            factory = { cloud },
-                            modifier = Modifier.size(150.dp),
-                            update = {
-                                it.setMode(orbMode)
-                                it.setLevel(level)
-                            },
-                        )
-                    }
-                    Spacer(Modifier.height(14.dp))
-                    Text(
-                        text = stringResource(statusRes),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = stringResource(R.string.dictate__voice_input_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
+            RecognitionCard(
+                cloud = cloud,
+                accent = accent,
+                failure = failure,
+                onSend = { session?.stop() },
+                onCancel = { cancelAndFinish() },
+                onFailureTap = { actOnFailure() },
+            )
         }
     }
 
@@ -175,16 +126,36 @@ class RecognitionActivity : ComponentActivity() {
 
         override fun onError(code: Int) {
             if (finished) return
-            finished = true
             setResult(RESULT_CANCELED)
+            // A failure with a reason stays on the card; silence and cancellations just close it.
+            val error = DictateController.state.value as? DictateController.UiState.Error
+            if (error != null && !error.neutral) {
+                failure = error
+                return
+            }
+            finished = true
             finish()
         }
+    }
+
+    /** A tap on the card while it shows a failure: to the setting that fixes it, where there is one. */
+    private fun actOnFailure() {
+        if (finished) return
+        finished = true
+        if (failure?.action == DictateController.ErrorAction.OPEN_SETTINGS) {
+            DictateController.openProviderSettings(this)
+        } else {
+            DictateController.clearError()
+        }
+        finish()
     }
 
     private fun cancelAndFinish() {
         if (finished) return
         finished = true
         session?.cancel()
+        // A missing setting is not worth repeating elsewhere; other failures keep their resend offer.
+        if (failure?.action == DictateController.ErrorAction.OPEN_SETTINGS) DictateController.clearError()
         setResult(RESULT_CANCELED)
         finish()
     }

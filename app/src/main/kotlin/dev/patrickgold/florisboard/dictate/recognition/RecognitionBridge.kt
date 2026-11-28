@@ -1,4 +1,6 @@
 /*
+ * Modified for Slim Dictate (see README.md).
+ *
  * Copyright (C) 2026 DevEmperor (Dictate)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -34,9 +36,12 @@ object RecognitionBridge {
      *  floating button can hide itself while another keyboard drives a system voice-input session (#67). */
     val active: StateFlow<Boolean> = _active.asStateFlow()
 
-    fun register(session: RecognitionSession) {
+    /** Returns the session this one takes over from, for a request that turns out to be refused. */
+    fun register(session: RecognitionSession): RecognitionSession? {
+        val previous = receiver
         receiver = session
         _active.value = true
+        return previous
     }
 
     fun unregister(session: RecognitionSession) {
@@ -54,7 +59,7 @@ object RecognitionBridge {
         receiver?.onResultText(text)
     }
 
-    /** Interim/streaming text (unused by the current batch flow, wired for a future streaming path). */
+    /** Interim text while live text runs. */
     fun deliverPartial(text: String) {
         receiver?.onPartialText(text)
     }

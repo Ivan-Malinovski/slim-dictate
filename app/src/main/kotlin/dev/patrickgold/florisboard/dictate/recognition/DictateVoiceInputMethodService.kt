@@ -1,4 +1,6 @@
 /*
+ * Modified for Slim Dictate (see README.md).
+ *
  * Copyright (C) 2026 DevEmperor (Dictate)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -129,6 +131,7 @@ class DictateVoiceInputMethodService : InputMethodService() {
             text = getString(R.string.dictate__action_dismiss)
             setOnClickListener {
                 DictateController.discardRetainedAudio()
+                DictateController.clearError()
                 leaveBackToCaller()
             }
         }
@@ -276,7 +279,13 @@ class DictateVoiceInputMethodService : InputMethodService() {
         statusView?.text = error.message.ifBlank { getString(R.string.dictate__error_transcription_failed) }
         hintView?.visibility = View.GONE
         primaryAction?.apply {
-            if (error.action == DictateController.ErrorAction.SAVE_AUDIO) {
+            if (error.action == DictateController.ErrorAction.OPEN_SETTINGS) {
+                setText(R.string.slim__voice_open_settings)
+                setOnClickListener {
+                    DictateController.openProviderSettings(this@DictateVoiceInputMethodService)
+                    leaveBackToCaller()
+                }
+            } else if (error.action == DictateController.ErrorAction.SAVE_AUDIO) {
                 setText(R.string.dictate__action_save_audio)
                 setOnClickListener {
                     DictateController.saveRetainedAudio(this@DictateVoiceInputMethodService)
@@ -318,10 +327,11 @@ class DictateVoiceInputMethodService : InputMethodService() {
             // (no speech, a cancelled session) has nothing to offer and hands control back as before.
             val error = DictateController.state.value as? DictateController.UiState.Error
             val action = error?.action
-            if (error != null && DictateController.hasRetainedAudio() &&
+            val retained = DictateController.hasRetainedAudio() &&
                 (action == DictateController.ErrorAction.RESEND ||
                     action == DictateController.ErrorAction.SAVE_AUDIO)
-            ) {
+            // A missing key or model is shown too (local addition): without it the keyboard just came back.
+            if (error != null && (retained || action == DictateController.ErrorAction.OPEN_SETTINGS)) {
                 showFailure(error)
             } else {
                 leaveBackToCaller()

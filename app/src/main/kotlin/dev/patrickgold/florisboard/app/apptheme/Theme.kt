@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+// Modified for Slim Dictate (see README.md).
+
 package dev.patrickgold.florisboard.app.apptheme
 
 import android.app.Activity
@@ -81,7 +83,8 @@ fun FlorisAppTheme(
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
-            val window = (view.context as Activity).window
+            // Local change: the voice popup also draws from a service, which has no status bar to colour.
+            val window = (view.context as? Activity)?.window ?: return@SideEffect
             WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = !darkTheme
         }
     }

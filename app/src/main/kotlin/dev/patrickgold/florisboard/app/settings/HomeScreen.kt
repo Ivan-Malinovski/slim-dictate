@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.Accessibility
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Adjust
 import androidx.compose.material.icons.filled.ErrorOutline
@@ -36,6 +37,8 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.ui.text.style.TextOverflow
+import dev.patrickgold.florisboard.app.settings.dictate.AccessibilityDisclosureDialog
+import dev.patrickgold.florisboard.app.settings.dictate.ActionCard
 import dev.patrickgold.florisboard.app.settings.dictate.BannerTone
 import dev.patrickgold.florisboard.app.settings.dictate.IconDisc
 import dev.patrickgold.florisboard.app.settings.dictate.QuickTile
@@ -126,7 +129,42 @@ fun HomeScreen() = FlorisScreen {
     content {
         val isCollapsed by prefs.internal.homeIsBetaToolboxCollapsed.collectAsState()
 
-        // Local addition: the time saved and the number of dictations come first.
+        // Pill-only build: there is no keyboard to enable. The one thing that must be on is the
+        // accessibility service, so ask for it above everything else until it is.
+        val lifecycleOwner = LocalLifecycleOwner.current
+        var pillServiceOn by remember { mutableStateOf(isOverlayServiceEnabled(context)) }
+        // Without the microphone the pill shows but cannot record, and nothing says why. The keyboard's setup
+        // flow used to ask for it; this build has no such flow, so Home does.
+        val micOk = { ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED }
+        var micGranted by remember { mutableStateOf(micOk()) }
+        val requestMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            micGranted = micOk()
+        }
+        DisposableEffect(lifecycleOwner) {
+            val observer = LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_RESUME) {
+                    pillServiceOn = isOverlayServiceEnabled(context)
+                    micGranted = micOk()
+                }
+            }
+            lifecycleOwner.lifecycle.addObserver(observer)
+            onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        }
+        var showDisclosure by remember { mutableStateOf(false) }
+        if (!pillServiceOn) {
+            ActionCard(
+                icon = Icons.Default.Accessibility,
+                title = "Turn on Slim Dictate in Accessibility",
+                text = "Without it there is no floating pill, and SwiftKey voice input can lose your text.",
+                button = "Turn on",
+                onClick = { showDisclosure = true },
+            )
+        }
+        if (showDisclosure) {
+            AccessibilityDisclosureDialog(onDismiss = { showDisclosure = false })
+        }
+
+        // Local addition: the time saved and the number of dictations come next.
         // Passive dictation-stats summary (issue #142): appears once the user has dictated, taps through
         // to the full statistics screen. No interruption — just a glanceable "time saved".
         val statDictations by prefs.dictate.statsDictations.collectAsState()
@@ -178,27 +216,6 @@ fun HomeScreen() = FlorisScreen {
         }
 
 
-        // Pill-only build: there is no keyboard to enable. The one thing that must be on is the
-        // floating pill's accessibility service, so point to its setup screen until it is.
-        val lifecycleOwner = LocalLifecycleOwner.current
-        var pillServiceOn by remember { mutableStateOf(isOverlayServiceEnabled(context)) }
-        // Without the microphone the pill shows but cannot record, and nothing says why. The keyboard's setup
-        // flow used to ask for it; this build has no such flow, so Home does.
-        val micOk = { ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED }
-        var micGranted by remember { mutableStateOf(micOk()) }
-        val requestMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-            micGranted = micOk()
-        }
-        DisposableEffect(lifecycleOwner) {
-            val observer = LifecycleEventObserver { _, event ->
-                if (event == Lifecycle.Event.ON_RESUME) {
-                    pillServiceOn = isOverlayServiceEnabled(context)
-                    micGranted = micOk()
-                }
-            }
-            lifecycleOwner.lifecycle.addObserver(observer)
-            onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-        }
         // The setup wizard picked the transcription provider; this build has none. A cloud provider that is
         // active without a key fails every dictation with "No API key set", even when an on-device model is
         // installed, because choosing a model does not choose the provider.
@@ -238,14 +255,6 @@ fun HomeScreen() = FlorisScreen {
                     }
                     requestMic.launch(wanted.toTypedArray())
                 },
-            )
-        }
-        if (!pillServiceOn) {
-            StatusBanner(
-                icon = Icons.Default.Adjust,
-                tone = BannerTone.Problem,
-                text = "The floating pill is not set up yet. Tap to enable it.",
-                onClick = { navController.navigate(Routes.Settings.DictateFloatingButton) },
             )
         }
 

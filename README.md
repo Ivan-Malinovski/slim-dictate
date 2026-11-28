@@ -49,9 +49,11 @@ have it. Use only one of the two pills at a time.
 Then, in the app:
 
 1. Allow the microphone.
-2. Switch on the accessibility service (that is the floating button). Android may first ask you to allow restricted
-   settings for a sideloaded app, under the app's system info page.
-3. Choose how to transcribe: a cloud provider with your own API key, or an on-device model.
+2. Switch on the accessibility service, listed as "Slim Dictate" (the card on the Home screen takes you there). It
+   draws the floating button and types into other apps. Android may first ask you to allow restricted settings for a
+   sideloaded app, under the app's system info page.
+3. Choose how to transcribe under AI providers: a cloud provider with your own API key, or an on-device model. A
+   downloaded model is selected for you while the chosen provider has no key.
 4. Add your own [OpenRouter](https://openrouter.ai) key under AI providers to use rewording and Jev.
 
 Some banking apps warn about any sideloaded app that has an accessibility service. Switching the service off while
@@ -69,7 +71,11 @@ Besides the pill, keyboards and apps can ask Slim Dictate to dictate for them, a
 
 The keyboard decides whether it uses any of these. Gboard and Samsung Keyboard stick to their own or Google's voice
 input. For Microsoft SwiftKey, first turn off its own voice typing (Multimodal Voice Typing, under Rich input).
-Live text is not shown on this route, and "submit" is removed from the text but does not press Enter.
+With SwiftKey, also switch on the accessibility service: many apps lose the text SwiftKey is handed back, and a
+popup opens hidden behind chat bubbles such as Messenger's. With the service on, it shows the popup on top of
+everything and inserts the text itself (copying it to the clipboard if the app refuses it).
+The popup shows live text where the transcription provider supports it (see "Live text" below); the voice keyboard
+does not. "submit" is removed from the text but does not press Enter on these routes.
 
 ## Defaults
 
@@ -77,13 +83,13 @@ Live text is not shown on this route, and "submit" is removed from the text but 
 
 | Setting | Default |
 |---|---|
-| Transcription provider | OpenAI (as upstream). Change it to what you use |
+| Transcription provider | OpenAI (as upstream). A downloaded on-device model replaces it while it has no key |
 | Rewording | OpenRouter, `qwen/qwen3.7-flash`, reasoning off, once you add a key |
 | Automatic prompt | "Jev fix-up", written for **Danish and/or English** dictation |
 | Jev, name repair, on-screen names, learning | On (they do nothing without a key) |
 | Ambiguous clock times | Afternoon: "half past four" becomes 16:30 |
 | Spoken words | "cancel" and "submit", on |
-| Live text | On, where the transcription provider supports it |
+| Live text | On, with on-device Parakeet-type or streaming models and cloud realtime providers, not Whisper |
 | Custom words and replacements | Empty |
 | Messenger style | Off |
 
@@ -104,7 +110,8 @@ The fork adds no server of its own, no analytics and no crash reporting.
   With "on-screen names" on, it also reads the visible text once when a dictation finishes (password fields are
   skipped). The matching happens on the phone; only matched names are sent to Jev. A name learned this way becomes
   a custom word, so it is later sent like any other. Both can be switched off on the Jev screen.
-- **Voice input.** A keyboard or app that asks for voice input gets the finished text back. Each request records
+- **Voice input.** A keyboard or app that asks for voice input gets the finished text back (for SwiftKey, the
+  accessibility service types it instead). Each request records
   with your chosen provider and keys.
 - **History** and settings are stored on the phone. Android's backup, which in the cloud only runs end-to-end
   encrypted, and device-to-device transfer include the settings (API keys among them), not the history.

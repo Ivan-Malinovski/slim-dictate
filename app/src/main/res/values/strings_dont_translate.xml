@@ -5,6 +5,16 @@
     <string name="app_name_full" translatable="false">Slim Dictate</string>
     <!-- Slim Dictate: told apart from upstream Dictate's voice input in Android's keyboard settings. -->
     <string name="slim__voice_ime_label" translatable="false">Slim Dictate voice input</string>
+    <!-- Slim Dictate: what the voice popup and voice keyboard say under a failure. -->
+    <string name="slim__voice_error_settings_hint" translatable="false">Tap to open settings</string>
+    <string name="slim__voice_error_close_hint" translatable="false">Tap to close</string>
+    <string name="slim__voice_open_settings" translatable="false">Open settings</string>
+    <!-- Slim Dictate: the accessibility service does more than upstream's floating button, so it is named after
+         the app and described here instead of with upstream's translated strings. -->
+    <string name="slim__accessibility_summary" translatable="false">Type your dictation into other apps.</string>
+    <string name="slim__accessibility_description" translatable="false">Slim Dictate uses this service to type your dictation into other apps. It detects when a text field is focused, shows the floating dictation button and, for SwiftKey voice input, its popup, and inserts your transcribed speech into the field. It reads the focused field to place your text at the cursor. When you finish a dictation it also reads the visible text once, on the phone, to recognise names you mention; that text is not stored or shared, and only a few matched names can be sent to the Jev name check. Both can be switched off on the Jev screen.</string>
+    <string name="slim__accessibility_disclosure_title" translatable="false">Turn on the accessibility service</string>
+    <string name="slim__accessibility_disclosure_message" translatable="false">The floating pill and SwiftKey voice input need it. Slim Dictate uses it to detect a focused text field in any app, to show the pill or the voice popup, and to insert your transcribed speech. It reads that field to place your text and, unless switched off on the Jev screen, reads the visible text once after a dictation to recognise names.\n\nOn the next screen, find “Slim Dictate” (under installed or downloaded apps) and turn it on. If Android calls it a restricted setting, first open Slim Dictate’s app info, tap the ⋮ menu and allow restricted settings.</string>
 
     <!--
         Project URLs. Keys keep the historic `florisboard__` prefix so the many references in code stay

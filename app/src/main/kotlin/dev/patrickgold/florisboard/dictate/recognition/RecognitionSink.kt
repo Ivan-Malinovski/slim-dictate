@@ -1,4 +1,6 @@
 /*
+ * Modified for Slim Dictate (see README.md).
+ *
  * Copyright (C) 2026 DevEmperor (Dictate)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -18,8 +20,8 @@ import dev.patrickgold.florisboard.dictate.DictationSink
  * [DictateRecognitionService] callback, which lets the calling app/keyboard insert it natively.
  *
  * Only text output is meaningful here; the field-reading methods return empty and the editing/enter
- * methods are no-ops. A live preview ([setDictationPreview]) maps to interim `partialResults` (used only
- * if a streaming path is ever wired up — the recognition path currently records in plain batch mode).
+ * methods are no-ops. A live preview ([setDictationPreview]) maps to interim `partialResults`, sent while
+ * live text runs.
  */
 class RecognitionSink : DictationSink {
 

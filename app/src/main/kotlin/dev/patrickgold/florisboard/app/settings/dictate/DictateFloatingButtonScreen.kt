@@ -12,6 +12,8 @@
 
 package dev.patrickgold.florisboard.app.settings.dictate
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import android.Manifest
 import android.content.ComponentName
 import android.content.Context
@@ -145,39 +147,38 @@ fun DictateFloatingButtonScreen() = FlorisScreen {
             summary = "Dictate into any app, over any keyboard.",
         )
 
-        if (enabled) {
-            // Setup first, right under the master toggle: the accessibility service (and mic) must be on
-            // before any of the display/behavior options matter, so those are only shown once it is enabled.
-            PreferenceGroup(title = stringRes(R.string.dictate__floating_button_permission_group)) {
-                Preference(
-                    icon = Icons.Default.Accessibility,
-                    modifier = Modifier.settingsSearchAnchor("dictate__floating_button_service_title"),
-                    title = stringRes(R.string.dictate__floating_button_service_title),
-                    summary = if (serviceEnabled) {
-                        stringRes(R.string.dictate__floating_button_service_enabled)
+        // Setup first, right under the master toggle: the accessibility service (and mic) must be on
+        // before any of the display/behavior options matter, so those are only shown once it is enabled.
+        // Local change: offered with the pill off too, since SwiftKey voice input needs the service.
+        PreferenceGroup(title = stringRes(R.string.dictate__floating_button_permission_group)) {
+            Preference(
+                icon = Icons.Default.Accessibility,
+                modifier = Modifier.settingsSearchAnchor("dictate__floating_button_service_title"),
+                title = stringRes(R.string.dictate__floating_button_service_title),
+                summary = if (serviceEnabled) {
+                    stringRes(R.string.dictate__floating_button_service_enabled)
+                } else {
+                    stringRes(R.string.dictate__floating_button_service_disabled)
+                },
+                onClick = {
+                    if (serviceEnabled) {
+                        openAccessibilitySettings(context)
                     } else {
-                        stringRes(R.string.dictate__floating_button_service_disabled)
-                    },
-                    onClick = {
-                        if (serviceEnabled) {
-                            openAccessibilitySettings(context)
-                        } else {
-                            showDisclosure = true
-                        }
-                    },
+                        showDisclosure = true
+                    }
+                },
+            )
+            // The bubble records through the same pipeline as the keyboard, so it needs the mic
+            // permission. Usually already granted via the keyboard onboarding, but surface it here in
+            // case the user enabled the bubble without ever recording.
+            if (!micGranted) {
+                Preference(
+                    icon = Icons.Default.Mic,
+                    modifier = Modifier.settingsSearchAnchor("dictate__floating_button_mic_title"),
+                    title = stringRes(R.string.dictate__floating_button_mic_title),
+                    summary = stringRes(R.string.dictate__floating_button_mic_summary),
+                    onClick = { requestMic.launch(Manifest.permission.RECORD_AUDIO) },
                 )
-                // The bubble records through the same pipeline as the keyboard, so it needs the mic
-                // permission. Usually already granted via the keyboard onboarding, but surface it here in
-                // case the user enabled the bubble without ever recording.
-                if (!micGranted) {
-                    Preference(
-                        icon = Icons.Default.Mic,
-                        modifier = Modifier.settingsSearchAnchor("dictate__floating_button_mic_title"),
-                        title = stringRes(R.string.dictate__floating_button_mic_title),
-                        summary = stringRes(R.string.dictate__floating_button_mic_summary),
-                        onClick = { requestMic.launch(Manifest.permission.RECORD_AUDIO) },
-                    )
-                }
             }
         }
 
@@ -413,26 +414,38 @@ fun DictateFloatingButtonScreen() = FlorisScreen {
         }
 
         if (showDisclosure) {
-            AlertDialog(
-                onDismissRequest = { showDisclosure = false },
-                title = { Text(stringRes(R.string.dictate__floating_button_disclosure_title)) },
-                text = { Text(stringRes(R.string.dictate__floating_button_disclosure_message)) },
-                confirmButton = {
-                    TextButton(onClick = {
-                        showDisclosure = false
-                        openAccessibilitySettings(context)
-                    }) {
-                        Text(stringRes(R.string.dictate__floating_button_disclosure_continue))
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showDisclosure = false }) {
-                        Text(stringRes(android.R.string.cancel))
-                    }
-                },
-            )
+            AccessibilityDisclosureDialog(onDismiss = { showDisclosure = false })
         }
     }
+}
+
+/** Local change: says what the service does before sending the user to switch it on; Home shows it too. */
+@Composable
+internal fun AccessibilityDisclosureDialog(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringRes(R.string.slim__accessibility_disclosure_title)) },
+        text = {
+            Text(
+                stringRes(R.string.slim__accessibility_disclosure_message),
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                onDismiss()
+                openAccessibilitySettings(context)
+            }) {
+                Text(stringRes(R.string.dictate__floating_button_disclosure_continue))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringRes(android.R.string.cancel))
+            }
+        },
+    )
 }
 
 /** One line of a [CheckboxListDialog]: what it is, and the switch its box ticks. */

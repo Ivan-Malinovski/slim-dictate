@@ -1,4 +1,6 @@
 /*
+ * Modified for Slim Dictate (see README.md).
+ *
  * Copyright (C) 2026 DevEmperor (Dictate)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -943,6 +945,8 @@ private fun openProviderSettings(context: Context) {
                 // BROWSABLE is required, or FlorisAppActivity treats the intent as an extension
                 // import and lands on the wrong screen.
                 .addCategory(Intent.CATEGORY_BROWSABLE)
+                // Local change: upstream Dictate handles the same link, and Android asked which to open.
+                .setPackage(context.packageName)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
     }

@@ -77,7 +77,7 @@
              Bound only by the system via the BIND_ACCESSIBILITY_SERVICE permission. -->
         <service
             android:name="dev.patrickgold.florisboard.dictate.overlay.DictateAccessibilityService"
-            android:label="@string/dictate__accessibility_service_label"
+            android:label="@string/app_name_full"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
             android:foregroundServiceType="microphone"
             android:exported="true">

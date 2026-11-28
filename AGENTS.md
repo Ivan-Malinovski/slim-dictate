@@ -24,7 +24,21 @@ See the README. Release signing reads the untracked `keystore.properties`. Unit 
   Wear entry points. Voice input (`dictate/recognition/`: voice IME, popup activity, recognition service) is kept.
 - `FlorisApplication`: the extension, clipboard and dictionary managers are not started; no Wear publisher.
   `FlorisAppActivity`: `isImeSetUp = true`.
-- `HomeScreen`: banners for a missing microphone permission, accessibility service or API key replace the setup wizard.
+- `provider/OnDeviceDefault`: selects a downloaded model when the active transcription provider has no key (at app
+  start, after a download and after saving a provider), since upstream does this in the skipped setup wizard.
+- Voice input records through `DictateController` with live text. A request the controller refuses or drops must
+  still end the session (`endRecognitionWithout`), or the caller's popup waits for ever.
+- `recognition/SwiftKeyHandback`: SwiftKey commits a popup result to the first connection its target app makes,
+  which many apps replace within milliseconds. With the accessibility service on, `RecognitionActivity` returns
+  nothing and closes at once, and the service shows the popup (`recognition/RecognitionOverlay`, the same
+  `RecognitionCard`) and inserts the text once the field stops reconnecting
+  (`DictateAccessibilityService.onCreateInputMethod`). Logs `DictateHandback`.
+- The overlay has to be a `TYPE_ACCESSIBILITY_OVERLAY`: app overlays (chat heads) cover every activity. While it
+  is up, `stopMicForeground` does nothing, because the pill's state collector would otherwise drop the microphone
+  promotion before recording starts. It composes from a service, so theme code must not assume an `Activity`.
+- `HomeScreen`: a card asking for the accessibility service and banners for a missing microphone permission or API
+  key replace the setup wizard. The service is labelled with the app name and described by `slim__accessibility_*`
+  strings (untranslated, so upstream's floating-button wording does not show in other languages).
 - Nothing paid or promotional: Dictate Cloud is left out of `ProviderListing.offered` (use that, not
   `ProviderRegistry.presets`, for anything the user picks from), its route, search entries and billing permission are
   gone, the billing library is `compileOnly`, `FlorisAppActivity` shows no What's-new tour or changelog dialog, the

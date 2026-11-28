@@ -1,4 +1,6 @@
 /*
+ * Modified for Slim Dictate (see README.md).
+ *
  * Copyright (C) 2026 DevEmperor (Dictate)
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -13,6 +15,7 @@ package dev.patrickgold.florisboard.dictate.recognition
 import android.content.Intent
 import android.os.Bundle
 import android.speech.RecognitionService
+import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 
 /**
@@ -46,7 +49,11 @@ class DictateRecognitionService : RecognitionService() {
      */
     override fun onStartListening(recognizerIntent: Intent, listener: Callback) {
         session?.cancel()
-        session = RecognitionSession(applicationContext, hostFor(listener)).also { it.start() }
+        // Live text goes only to callers that ask for it (local addition: this route streams here).
+        val partials = recognizerIntent.getBooleanExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+        val next = RecognitionSession(applicationContext, hostFor(listener, partials))
+        session = next
+        next.start()
     }
 
     override fun onStopListening(listener: Callback) {
@@ -64,7 +71,7 @@ class DictateRecognitionService : RecognitionService() {
         super.onDestroy()
     }
 
-    private fun hostFor(listener: Callback) = object : RecognitionSession.Host {
+    private fun hostFor(listener: Callback, partials: Boolean) = object : RecognitionSession.Host {
         override fun onReadyForSpeech() {
             runCatching { listener.readyForSpeech(Bundle()) }
         }
@@ -82,6 +89,7 @@ class DictateRecognitionService : RecognitionService() {
         }
 
         override fun onPartial(text: String) {
+            if (!partials) return
             runCatching { listener.partialResults(resultsBundle(text)) }
         }
 

@@ -1129,6 +1129,8 @@ object DictateController {
                     // nav-graph deep-link handler when it carries this category, otherwise it treats the
                     // intent as an extension-import and lands on the wrong screen.
                     .addCategory(Intent.CATEGORY_BROWSABLE)
+                    // Local change: upstream Dictate handles the same link, and Android asked which to open.
+                    .setPackage(context.packageName)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             )
         }
@@ -1144,6 +1146,8 @@ object DictateController {
             context.startActivity(
                 Intent(Intent.ACTION_VIEW, Uri.parse("ui://florisboard/settings/dictate/cloud"))
                     .addCategory(Intent.CATEGORY_BROWSABLE)
+                    // Local change: upstream Dictate handles the same link, and Android asked which to open.
+                    .setPackage(context.packageName)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             )
         }
@@ -1329,22 +1333,29 @@ object DictateController {
     /**
      * System voice input entry points (issue #67), driven by [DictateRecognitionService]. They record via
      * the normal pipeline but latch [OutputTarget.RECOGNITION_SERVICE], so the finished text is handed back
-     * to the calling app through the recognition callback instead of being written into a field. Always
-     * plain batch (no realtime/segmented) — see [openRealtimeSession] / [isSegmentedMode].
+     * to the calling app through the recognition callback instead of being written into a field. Live text
+     * runs as for any other dictation (local addition); segmented mode does not — see [isSegmentedMode].
+     *
+     * Returns false when nothing was started: another dictation is running, or the provider cannot be used,
+     * in which case [state] holds the reason.
      *
      * [sensitiveField] keeps the dictation out of the history (#383). Only the voice IME can say so, because
      * it is the one entry point that sees the caller's field.
      */
-    fun startRecognition(context: Context, sensitiveField: Boolean = false) {
-        // Busy with another dictation → ignore; the service will time out and report an error.
+    fun startRecognition(context: Context, sensitiveField: Boolean = false): Boolean {
+        // Busy with another dictation: that one keeps running.
         if (_state.value is UiState.Recording ||
             _state.value is UiState.Transcribing ||
             _state.value is UiState.Rewording
-        ) return
+        ) return false
+        // An error left from before is not this request's.
+        clearError()
         outputTarget = OutputTarget.RECOGNITION_SERVICE
         recognitionFieldSensitive = sensitiveField
         pttStopPending = false
+        _interimText.value = ""
         startRecording(context)
+        return _state.value !is UiState.Error
     }
 
     /**
@@ -1354,8 +1365,11 @@ object DictateController {
     @Volatile
     private var recognitionFieldSensitive = false
 
-    /** Stops the recognition recording and transcribes it; the result flows to the recognition callback. */
-    fun stopRecognition(context: Context) {
+    /**
+     * Stops the recognition recording and transcribes it; the result flows to the recognition callback.
+     * Returns false when there was no recording to stop, so no result will follow.
+     */
+    fun stopRecognition(context: Context): Boolean {
         if (_state.value is UiState.Recording) {
             stopAndTranscribe(context)
         } else if (startJob?.isActive == true) {
@@ -1363,7 +1377,12 @@ object DictateController {
             // push-to-talk does (#489). Dropped here, the recording ran on until the silence timer ended it.
             pttStopSends = true
             pttStopPending = true
+        } else {
+            // Already being transcribed (the microphone was taken away): the result is still coming.
+            return outputTarget == OutputTarget.RECOGNITION_SERVICE &&
+                (_state.value is UiState.Transcribing || _state.value is UiState.Rewording)
         }
+        return true
     }
 
     /** Aborts a recognition recording without transcribing (the caller cancelled). */
@@ -2004,6 +2023,7 @@ object DictateController {
         if (apiKey.isBlank() && requiresKey(account)) {
             _state.value = missingCredentialError(context, account)
             logFailureAndDrop()
+            endRecognitionWithout("notConfigured") // local addition: voice input must hear of it too
             return
         }
 
@@ -2017,6 +2037,7 @@ object DictateController {
                 action = ErrorAction.OPEN_SETTINGS,
             )
             logFailureAndDrop()
+            endRecognitionWithout("notConfigured")
             return
         }
 
@@ -2877,9 +2898,8 @@ object DictateController {
      */
     private fun openRealtimeSession(appContext: Context): ((ByteArray, Int) -> Unit)? {
         realtimeHidden = false
-        // System voice input (#67) always records in plain batch mode — the RecognitionService callback
-        // returns one final result, so there's no realtime streaming/composing to wire up here.
-        if (outputTarget == OutputTarget.RECOGNITION_SERVICE) return null
+        // System voice input (#67) streams as well (local addition): [RecognitionSink] reports the preview
+        // as partial results, and [stopRealtimeAndFinalize] closes the request with the finished text.
         // On-device live model (#233) wins over the cloud lookup: the local provider has no API key, so
         // realtimeApiForActiveAccount() would reject it before ever getting here.
         val pseudoModelDir = if (localStreamingModelDir(appContext) == null) localPseudoStreamingModelDir(appContext) else null
@@ -3192,6 +3212,7 @@ object DictateController {
                         transcribe(context, wavFile, recordedSeconds, gate = false, handedOver = handedOver)
                     } else {
                         _state.value = UiState.Error(appContext.getString(R.string.dictate__error_no_audio))
+                        endRecognitionWithout("noSpeech")
                     }
                     return@launch
                 }
@@ -3214,6 +3235,8 @@ object DictateController {
                     finalizeViaComposing = true, capture = rtCapture, handedOver = realtimeHandedOver,
                 )
                 wavFile?.delete()
+                // The batch path reports from [transcribe]; a live one has to say it itself (local addition).
+                endRecognitionWithout("success")
             } catch (c: CancellationException) {
                 throw c
             } catch (t: Throwable) {
@@ -3225,6 +3248,7 @@ object DictateController {
                     transcribe(context, wavFile, recordedSeconds, gate = false, handedOver = handedOver)
                 } else {
                     _state.value = UiState.Error(appContext.getString(R.string.dictate__error_unknown))
+                    endRecognitionWithout("unexpectedError")
                 }
             }
         }

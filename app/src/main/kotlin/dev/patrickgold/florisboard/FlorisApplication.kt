@@ -166,6 +166,8 @@ class FlorisApplication : Application() {
             DictateLegacyMigrator.migrateDevanagariPunctuationRuleIfNeeded()
             DictateLegacyMigrator.reofferRateAndDonateIfNeeded()
             runCatching { dev.patrickgold.florisboard.dictate.jev.JevDefaults.seed(this@FlorisApplication) }
+            // Local addition: a downloaded on-device model is used while the chosen provider has no key.
+            runCatching { dev.patrickgold.florisboard.dictate.provider.OnDeviceDefault.apply(this@FlorisApplication) }
             preferenceStoreLoaded.value = true
         }
         // Pill-only build: the keyboard's extension, clipboard and dictionary managers are not started.

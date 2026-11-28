@@ -13,6 +13,7 @@
 package dev.patrickgold.florisboard.dictate.provider
 
 import android.content.Context
+import dev.patrickgold.florisboard.app.setup.SlimModelChoice
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -65,6 +66,8 @@ object LocalModelDownloads {
                         _state.update { it + (spec.id to cur.copy(percent = pct)) }
                     }
                 }
+                // Local addition: a model chosen in the setup steps takes over once it is here.
+                runCatching { SlimModelChoice.applyPending(spec) }
                 // Local addition: without a usable provider, the model just downloaded becomes the one used.
                 runCatching { OnDeviceDefault.apply(appContext) }
                 _state.update { it - spec.id }

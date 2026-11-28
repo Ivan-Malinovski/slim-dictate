@@ -28,6 +28,9 @@ class JevQuestion(val instructions: String, val yes: String, val no: String)
 
 class JevAnswers(val probs: Map<String, Double>, val cost: Double?)
 
+/** The server answered with an error; the setup's key test tells a rejected key from an empty account by [code]. */
+class JevHttpException(val code: Int) : IOException("Jev HTTP $code")
+
 class JevClient(
     private val apiKey: String,
     private val base: String = JevConfig.API_BASE,
@@ -66,7 +69,7 @@ class JevClient(
         val call = client.newCall(request)
         call.timeout().timeout(timeoutMs.coerceAtLeast(200L), TimeUnit.MILLISECONDS)
         call.execute().use { resp ->
-            if (!resp.isSuccessful) throw IOException("Jev HTTP ${resp.code}")
+            if (!resp.isSuccessful) throw JevHttpException(resp.code)
             val out: JsonObject = Json.parseToJsonElement(resp.body?.string() ?: throw IOException("Jev empty body")).jsonObject
             val answers = out["answers"]?.jsonObject ?: throw IOException("Jev answer missing")
             val probs = LinkedHashMap<String, Double>()

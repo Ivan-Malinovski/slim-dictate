@@ -19,7 +19,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -83,27 +82,6 @@ fun StatusBanner(
             Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp))
             Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, modifier = Modifier.size(20.dp))
-        }
-    }
-}
-
-/** Something that must be done before the app works as expected: what, why, and one button that does it. */
-@Composable
-fun ActionCard(icon: ImageVector, title: String, text: String, button: String, onClick: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    Card(
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
-        colors = CardDefaults.cardColors(containerColor = colors.primaryContainer, contentColor = colors.onPrimaryContainer),
-    ) {
-        Column(modifier = Modifier.padding(20.dp).fillMaxWidth()) {
-            IconDisc(icon, container = colors.primary, content = colors.onPrimary)
-            Spacer(Modifier.height(14.dp))
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(4.dp))
-            Text(text, style = MaterialTheme.typography.bodyMedium)
-            Spacer(Modifier.height(14.dp))
-            Button(onClick = onClick, modifier = Modifier.fillMaxWidth()) { Text(button) }
         }
     }
 }

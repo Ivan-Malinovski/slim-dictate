@@ -419,7 +419,7 @@ fun DictateFloatingButtonScreen() = FlorisScreen {
     }
 }
 
-/** Local change: says what the service does before sending the user to switch it on; Home shows it too. */
+/** Local change: says what the service does before sending the user to switch it on. */
 @Composable
 internal fun AccessibilityDisclosureDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current

@@ -36,6 +36,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import dev.patrickgold.florisboard.app.setup.claimStartSetup
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -196,6 +198,16 @@ class FlorisAppActivity : ComponentActivity() {
             if (isImeSetUp && openFloatingButtonAfterSetup) {
                 prefs.internal.openFloatingButtonAfterSetup.set(false)
                 navController.navigate(Routes.Settings.DictateFloatingButton)
+            }
+        }
+
+        // Slim Dictate: a first or unfinished setup opens over Home. Once per task, so that a rotation or a
+        // theme change does not open it a second time.
+        var setupOffered by rememberSaveable { mutableStateOf(false) }
+        LaunchedEffect(Unit) {
+            if (!setupOffered) {
+                setupOffered = true
+                if (claimStartSetup(this@FlorisAppActivity, prefs)) navController.navigate(Routes.Setup.Slim())
             }
         }
 

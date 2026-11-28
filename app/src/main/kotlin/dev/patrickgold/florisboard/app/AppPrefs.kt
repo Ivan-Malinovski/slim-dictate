@@ -1519,6 +1519,16 @@ abstract class FlorisPreferenceModel : PreferenceModel() {
             key = "internal__is_ime_set_up",
             default = false,
         )
+        // Slim Dictate: the setup steps (app/setup/SlimOnboardingScreen). Done once finished or closed; the
+        // step is where an unfinished setup is resumed.
+        val slimSetupDone = boolean(
+            key = "internal__slim_setup_done",
+            default = false,
+        )
+        val slimSetupStep = int(
+            key = "internal__slim_setup_step",
+            default = 0,
+        )
         // One-shot signal set by the onboarding's optional floating-button step: completing setup flips
         // [isImeSetUp], which rebuilds the nav graph and resets the back stack to Home; this flag lets
         // FlorisAppActivity then navigate on to the floating-button settings once that reset has settled.

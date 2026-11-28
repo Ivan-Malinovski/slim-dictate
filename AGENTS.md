@@ -17,6 +17,9 @@ A fork of `DevEmperor/DictateKeyboard` (Apache-2.0, itself a FlorisBoard fork) t
 
 See the README. Release signing reads the untracked `keystore.properties`. Unit tests run on a desktop JVM.
 
+Version (`gradle.properties`): the name is `<upstream>-slim.N` and the code is `<upstream code> * 100 + N`, so
+it keeps rising across upstream merges. Release tags are `v<name>`.
+
 ## Layout of the additions
 
 **Pill-only changes**
@@ -39,9 +42,16 @@ See the README. Release signing reads the untracked `keystore.properties`. Unit 
 - `recognition/VoiceSetup`: the popup says so when the microphone permission is missing, and offers "Set up" when
   SwiftKey asks while the accessibility service is off. Both open Home. The popup cannot ask for the permission
   itself: it is a `noHistory` activity.
-- `HomeScreen`: a card asking for the accessibility service and banners for a missing microphone permission or API
-  key replace the setup wizard. The service is labelled with the app name and described by `slim__accessibility_*`
-  strings (untranslated, so upstream's floating-button wording does not show in other languages).
+- `app/setup/Slim*` replaces upstream's setup wizard (`SetupScreen` stays, unused except for
+  `isProviderConfigured`). `FlorisAppActivity` opens it over Home when `claimStartSetup` says so; a phone that already
+  has a model, the microphone and the service is marked done without showing it. A step counts as done only when it
+  works: model on disk, key accepted by a test call, accessibility service running (enabled but not running is
+  "stalled"). Decisions without Android are in `SlimSetupPlan` (unit tested). A model picked in the setup takes over
+  when its download ends (`SlimModelChoice`, called from `LocalModelDownloads`). The API key field is never saved
+  state and never logged.
+- `HomeScreen`: the "Finish setup" card (`SlimSetupCard`) lists what is missing and opens that one step. The service
+  is labelled with the app name and described by `slim__accessibility_*` strings (untranslated, so upstream's
+  floating-button wording does not show in other languages).
 - Nothing paid or promotional: Dictate Cloud is left out of `ProviderListing.offered` (use that, not
   `ProviderRegistry.presets`, for anything the user picks from), its route, search entries and billing permission are
   gone, the billing library is `compileOnly`, `FlorisAppActivity` shows no What's-new tour or changelog dialog, the

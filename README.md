@@ -43,6 +43,7 @@ Dictate Keyboard.
 - Live text with the on-device Parakeet model
 - Text insertion and a voice card for [Microsoft SwiftKey](#microsoft-swiftkey)
 - A floating pill that can fade, and that you can drag to the bottom edge to hide it for some time
+- A guided setup
 - New settings screens
 
 ## Install
@@ -51,13 +52,20 @@ You need Android 8.0 or later on an `arm64` device.
 
 1. Download the APK from [Releases](https://github.com/Ivan-Malinovski/slim-dictate/releases).
 2. Install the APK and open Slim Dictate.
-3. Give the app access to the microphone.
-4. Turn on the [accessibility service](#accessibility-service).
-5. Under **AI providers**, select how to transcribe. Use a cloud provider with your API key, or download an on-device
-   model.
-6. To use the floating pill, open **Floating pill** and turn on **Show the pill**. It is off at first.
-7. Optional: add your [OpenRouter](https://openrouter.ai) API key under **AI providers**. Some of the text cleanup
-   needs it.
+3. Follow the setup. It takes a few minutes, and most of that time is one download.
+
+The setup helps you to do these things:
+
+1. Select and download a [speech model](#recommended-speech-models). The download continues during the next steps.
+2. Allow the microphone and notifications.
+3. Turn on the [accessibility service](#accessibility-service). This also turns on the floating pill.
+4. Optional: add your [OpenRouter](https://openrouter.ai) API key for [text cleanup](#text-cleanup). The setup tests
+   the key.
+5. Add names that you use often, and select the spoken commands.
+6. Try a dictation.
+
+You can skip each step. The Home screen shows what is still necessary. To see the setup again, tap **Setup guide** on
+the Home screen. To use a cloud provider or a different model, open **AI providers**.
 
 The app ID is `slimdictate.malinov.ski`. You can have Slim Dictate and Dictate Keyboard on the same device. Use only
 one floating pill at a time.
@@ -87,11 +95,12 @@ We recommend that you turn on the service, also if you dictate only from a keybo
 
 To turn on the service:
 
-1. On the Home screen, tap **Turn on**.
-2. In the Android list, select **Slim Dictate** and turn it on.
+1. On the Home screen, tap the accessibility line under **Finish setup**.
+2. Tap **Open accessibility settings**.
+3. In the Android list, select **Slim Dictate** and turn it on.
 
 Android can block this for an app that you did not install from an app store. If it does, open the app info for Slim
-Dictate, tap the ⋮ menu and allow restricted settings. Then do the two steps again.
+Dictate, tap the ⋮ menu and allow restricted settings. Then turn on the service again. The setup shows these steps.
 
 Remember these points:
 

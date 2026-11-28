@@ -25,20 +25,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.filled.Accessibility
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Adjust
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Key
-import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.ui.text.style.TextOverflow
-import dev.patrickgold.florisboard.app.settings.dictate.AccessibilityDisclosureDialog
-import dev.patrickgold.florisboard.app.settings.dictate.ActionCard
 import dev.patrickgold.florisboard.app.settings.dictate.BannerTone
 import dev.patrickgold.florisboard.app.settings.dictate.IconDisc
 import dev.patrickgold.florisboard.app.settings.dictate.QuickTile
@@ -72,16 +68,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import android.Manifest
-import android.content.pm.PackageManager
-import android.os.Build
-import androidx.core.content.ContextCompat
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import dev.patrickgold.florisboard.app.settings.dictate.isOverlayServiceEnabled
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -97,6 +84,10 @@ import dev.patrickgold.florisboard.R
 import dev.patrickgold.florisboard.app.LocalNavController
 import dev.patrickgold.florisboard.app.PreferenceRecovery
 import dev.patrickgold.florisboard.app.Routes
+import dev.patrickgold.florisboard.app.setup.ServiceStatus
+import dev.patrickgold.florisboard.app.setup.SlimMissing
+import dev.patrickgold.florisboard.app.setup.SlimSetupCard
+import dev.patrickgold.florisboard.app.setup.rememberSlimStatus
 import dev.patrickgold.florisboard.dictate.data.stats.DictateStats
 import dev.patrickgold.florisboard.lib.compose.FlorisScreen
 import dev.patrickgold.florisboard.lib.util.InputMethodUtils
@@ -129,40 +120,10 @@ fun HomeScreen() = FlorisScreen {
     content {
         val isCollapsed by prefs.internal.homeIsBetaToolboxCollapsed.collectAsState()
 
-        // Pill-only build: there is no keyboard to enable. The one thing that must be on is the
-        // accessibility service, so ask for it above everything else until it is.
-        val lifecycleOwner = LocalLifecycleOwner.current
-        var pillServiceOn by remember { mutableStateOf(isOverlayServiceEnabled(context)) }
-        // Without the microphone the pill shows but cannot record, and nothing says why. The keyboard's setup
-        // flow used to ask for it; this build has no such flow, so Home does.
-        val micOk = { ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED }
-        var micGranted by remember { mutableStateOf(micOk()) }
-        val requestMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-            micGranted = micOk()
-        }
-        DisposableEffect(lifecycleOwner) {
-            val observer = LifecycleEventObserver { _, event ->
-                if (event == Lifecycle.Event.ON_RESUME) {
-                    pillServiceOn = isOverlayServiceEnabled(context)
-                    micGranted = micOk()
-                }
-            }
-            lifecycleOwner.lifecycle.addObserver(observer)
-            onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-        }
-        var showDisclosure by remember { mutableStateOf(false) }
-        if (!pillServiceOn) {
-            ActionCard(
-                icon = Icons.Default.Accessibility,
-                title = "Turn on Slim Dictate in Accessibility",
-                text = "Without it there is no floating pill, and SwiftKey voice input can lose your text.",
-                button = "Turn on",
-                onClick = { showDisclosure = true },
-            )
-        }
-        if (showDisclosure) {
-            AccessibilityDisclosureDialog(onDismiss = { showDisclosure = false })
-        }
+        // Slim Dictate: what dictation still needs (model, microphone, accessibility service) comes first. It
+        // also covers a cloud provider that is active without a key, which fails every dictation.
+        val setup = rememberSlimStatus()
+        SlimSetupCard(setup)
 
         // Local addition: the time saved and the number of dictations come next.
         // Passive dictation-stats summary (issue #142): appears once the user has dictated, taps through
@@ -216,20 +177,6 @@ fun HomeScreen() = FlorisScreen {
         }
 
 
-        // The setup wizard picked the transcription provider; this build has none. A cloud provider that is
-        // active without a key fails every dictation with "No API key set", even when an on-device model is
-        // installed, because choosing a model does not choose the provider.
-        val providerAccounts by prefs.dictate.providerAccounts.collectAsState()
-        val activeTranscriptionId by prefs.dictate.transcriptionProviderId.collectAsState()
-        val activeAccount = providerAccounts.getOrEmpty(activeTranscriptionId)
-        if (activeAccount.apiKey.isBlank() && activeAccount.requiresCredential) {
-            StatusBanner(
-                icon = Icons.Default.Key,
-                tone = BannerTone.Problem,
-                text = "The active transcription provider needs an API key. Tap to pick the on-device one.",
-                onClick = { navController.navigate(Routes.Settings.DictateProviders) },
-            )
-        }
         // Hidden by dragging the pill to the bottom of the screen: say so, and offer the way back.
         val pillOn by prefs.dictate.floatingButtonEnabled.collectAsState()
         val snoozeUntil by prefs.dictate.floatingButtonSnoozeUntil.collectAsState()
@@ -244,21 +191,6 @@ fun HomeScreen() = FlorisScreen {
                 onClick = { homeScope.launch { prefs.dictate.floatingButtonSnoozeUntil.set(0L) } },
             )
         }
-        if (!micGranted) {
-            StatusBanner(
-                icon = Icons.Default.MicOff,
-                tone = BannerTone.Problem,
-                text = "Microphone access is off, so nothing can be recorded. Tap to allow.",
-                onClick = {
-                    val wanted = buildList {
-                        add(Manifest.permission.RECORD_AUDIO)
-                        if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
-                    }
-                    requestMic.launch(wanted.toTypedArray())
-                },
-            )
-        }
-
         // Settings that could not be read at start were kept instead of written over (#383). This is the
         // way back to them, offered until they are restored or discarded.
         val settingsUnreadable by PreferenceRecovery.pending.collectAsState()
@@ -366,12 +298,14 @@ fun HomeScreen() = FlorisScreen {
         TileRow(
             first = {
                 QuickTile(
-                    icon = if (pillOn && !pillServiceOn) Icons.Default.ErrorOutline else Icons.Default.Adjust,
+                    icon = if (pillOn && SlimMissing.Service in setup.missing) Icons.Default.ErrorOutline
+                    else Icons.Default.Adjust,
                     title = "Floating pill",
                     // The pill needs both its own switch and the accessibility service.
                     summary = when {
                         !pillOn -> "Off"
-                        !pillServiceOn -> "Needs accessibility"
+                        setup.service == ServiceStatus.Off -> "Needs accessibility"
+                        setup.service == ServiceStatus.Stalled -> "Not running"
                         snoozeUntil > System.currentTimeMillis() -> "Hidden for now"
                         else -> "On"
                     },
@@ -434,6 +368,11 @@ fun HomeScreen() = FlorisScreen {
             }
         }
         SectionLabel("All settings")
+        Preference(
+            icon = Icons.Default.Checklist,
+            title = "Setup guide",
+            onClick = { navController.navigate(Routes.Setup.Slim(step = 0)) },
+        )
         Preference(
             icon = Icons.Default.Mic,
             title = stringRes(R.string.dictate__title),

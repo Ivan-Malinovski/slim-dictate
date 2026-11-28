@@ -104,6 +104,7 @@ import dev.patrickgold.florisboard.app.settings.theme.ThemeManagerScreenAction
 import dev.patrickgold.florisboard.app.settings.theme.ThemeScreen
 import dev.patrickgold.florisboard.app.settings.typing.TypingScreen
 import dev.patrickgold.florisboard.app.setup.SetupScreen
+import dev.patrickgold.florisboard.app.setup.SlimOnboardingScreen
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.reflect.KClass
@@ -129,6 +130,11 @@ object Routes {
     object Setup {
         @Serializable
         object Screen
+
+        // Slim Dictate: this fork's setup steps. [step] is a SlimStep ordinal, or -1 to resume; [single] shows
+        // that step alone, for repairing one thing from Home.
+        @Serializable
+        data class Slim(val step: Int = -1, val single: Boolean = false)
     }
 
     object Settings {
@@ -416,6 +422,10 @@ object Routes {
             },
         ) {
             composable<Setup.Screen> { SetupScreen() }
+            composable<Setup.Slim>(enterTransition = { fadeIn() }) { navBackStack ->
+                val payload = navBackStack.toRoute<Setup.Slim>()
+                SlimOnboardingScreen(requestedStep = payload.step, single = payload.single)
+            }
 
             composableWithDeepLink(Settings.Home::class) { HomeScreen() }
             composableWithDeepLink(Settings.Search::class) { SettingsSearchScreen() }

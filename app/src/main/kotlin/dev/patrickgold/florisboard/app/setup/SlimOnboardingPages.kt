@@ -97,8 +97,12 @@ import dev.patrickgold.florisboard.app.Routes
 import dev.patrickgold.florisboard.app.settings.dictate.modelLanguagesAndSize
 import dev.patrickgold.florisboard.app.settings.dictate.modelSizeLabel
 import dev.patrickgold.florisboard.app.settings.dictate.openAccessibilitySettings
+import dev.patrickgold.florisboard.app.settings.dictate.signInProblem
 import dev.patrickgold.florisboard.dictate.data.prompts.CustomWordList
 import dev.patrickgold.florisboard.dictate.jev.DictateJev
+import dev.patrickgold.florisboard.dictate.openrouter.OpenRouterOAuth
+import dev.patrickgold.florisboard.dictate.openrouter.OpenRouterSignIn
+import dev.patrickgold.florisboard.dictate.openrouter.SignInState
 import dev.patrickgold.florisboard.dictate.provider.LocalModelCatalog
 import dev.patrickgold.florisboard.dictate.provider.LocalModelDownloads
 import dev.patrickgold.florisboard.dictate.provider.LocalModelManager
@@ -592,22 +596,29 @@ internal fun CleanupPage(nav: SlimNav) {
     var typed by remember { mutableStateOf("") }
     var checking by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<KeyCheck?>(null) }
+    // Signing in is the offered way; pasting a key is behind one tap.
+    var pasting by rememberSaveable { mutableStateOf(false) }
+    val signIn by OpenRouterSignIn.state.collectAsState()
     val entering = savedKey.isEmpty() || replacing
+    val signingIn = entering && !pasting
+    val busy = signIn == SignInState.Finishing
     val onDevice = providerId == ProviderRegistry.LOCAL.id
 
-    suspend fun save(key: String) {
-        val dictate = prefs.dictate
-        val updated = dictate.providerAccounts.get().edit(OPENROUTER) { it.copy(apiKey = key) }
-        dictate.providerAccounts.set(updated)
-        // A key set on the Jev screen would win over this one; the key entered last is the one meant.
-        dictate.jevApiKey.set("")
-        dictate.jevEnabled.set(true)
-        // The rewording default asks for an OpenAI key. Without one, rewording uses this key.
-        if (dictate.rewordingProviderId.get() == "openai" && updated["openai"]?.apiKey.isNullOrBlank()) {
-            dictate.rewordingProviderId.set(OPENROUTER)
-        }
+    // The sign-in saves the key itself; this page only takes over what its test said.
+    LaunchedEffect(signIn) {
+        val done = signIn as? SignInState.Done ?: return@LaunchedEffect
+        result = done.check
         typed = ""
         replacing = false
+        pasting = false
+        OpenRouterSignIn.dismiss()
+    }
+
+    suspend fun save(key: String) {
+        saveOpenRouterKey(key)
+        typed = ""
+        replacing = false
+        pasting = false
     }
 
     fun check(raw: String) {
@@ -630,11 +641,27 @@ internal fun CleanupPage(nav: SlimNav) {
         subtitle = "Optional. Removes filler words and fixes times and names.",
         primary = when {
             !entering -> nav.continueLabel()
-            checking -> "Checking…"
-            else -> "Check and save"
+            checking || (signingIn && busy) -> "Checking…"
+            !signingIn -> "Check and save"
+            signIn is SignInState.Waiting -> "Open the sign-in page again"
+            else -> "Sign in with OpenRouter"
         },
-        primaryEnabled = !entering || (!checking && typed.isNotBlank()),
-        onPrimary = { if (entering) check(typed) else nav.next() },
+        primaryEnabled = when {
+            !entering -> true
+            signingIn -> !busy
+            else -> !checking && typed.isNotBlank()
+        },
+        onPrimary = {
+            when {
+                !entering -> nav.next()
+                !signingIn -> check(typed)
+                signIn is SignInState.Waiting -> OpenRouterSignIn.reopen(context)
+                else -> {
+                    result = null
+                    OpenRouterSignIn.start(context)
+                }
+            }
+        },
         secondary = when {
             !entering -> null
             replacing -> "Keep the saved key"
@@ -642,8 +669,11 @@ internal fun CleanupPage(nav: SlimNav) {
             else -> "Skip"
         },
         onSecondary = {
+            // Leaving this way is saying no to a sign-in that is still waiting.
+            if (entering) OpenRouterSignIn.cancel()
             if (replacing) {
                 replacing = false
+                pasting = false
                 typed = ""
                 result = null
             } else {
@@ -653,7 +683,7 @@ internal fun CleanupPage(nav: SlimNav) {
     ) {
         BeforeAfter()
         Note(
-            "With a key, the text of each dictation goes to OpenRouter. Jev, a small checking model, fixes " +
+            "With OpenRouter connected, the text of each dictation goes there. Jev, a small checking model, fixes " +
                 "fillers, times and names. A Qwen model rewrites only when that is needed. This uses your " +
                 "OpenRouter credit." + if (onDevice) " Your audio stays on the phone." else "",
         )
@@ -664,6 +694,29 @@ internal fun CleanupPage(nav: SlimNav) {
                 result = null
             }) {
                 Text("Replace key")
+            }
+        } else if (signingIn) {
+            when (val current = signIn) {
+                is SignInState.Waiting -> {
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    Note("Approve Slim Dictate in the browser. This page notices when you have.")
+                    TextButton(onClick = { OpenRouterSignIn.cancel() }) { Text("Cancel sign-in") }
+                }
+                SignInState.Finishing -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                else -> {
+                    if (current is SignInState.Failed) Note(signInProblem(current.reason), problem = true)
+                    Note(
+                        "No key to copy. OpenRouter asks you to approve, and suggests a spending limit of " +
+                            "$${OpenRouterOAuth.SUGGESTED_LIMIT_USD} for this app, which you can change.",
+                    )
+                }
+            }
+            TextButton(onClick = {
+                OpenRouterSignIn.cancel()
+                pasting = true
+                result = null
+            }) {
+                Text("Paste a key instead")
             }
         } else {
             OutlinedTextField(
@@ -691,6 +744,13 @@ internal fun CleanupPage(nav: SlimNav) {
             TextButton(onClick = { context.launchUrl(OPENROUTER_KEYS_URL) }) {
                 Text("Get a key at openrouter.ai")
             }
+            TextButton(onClick = {
+                pasting = false
+                typed = ""
+                result = null
+            }) {
+                Text("Sign in instead")
+            }
         }
         when (val answer = result) {
             null -> Unit
@@ -701,18 +761,22 @@ internal fun CleanupPage(nav: SlimNav) {
             )
             KeyCheck.Rejected -> Note("OpenRouter did not accept this key. Copy it again.", problem = true)
             is KeyCheck.Failed -> {
-                Note(
+                val problem =
                     if (answer.httpCode == null) "No answer from OpenRouter. Check the connection."
-                    else "The check failed (HTTP ${answer.httpCode}). Try again later.",
-                    problem = true,
-                )
-                TextButton(onClick = {
-                    scope.launch {
-                        save(SlimSetupPlan.cleanKey(typed))
-                        result = null
+                    else "The check failed (HTTP ${answer.httpCode}). Try again later."
+                if (!entering) {
+                    // After a sign-in the key is already saved; only its test did not get through.
+                    Note("The key is saved. $problem", problem = true)
+                } else {
+                    Note(problem, problem = true)
+                    TextButton(onClick = {
+                        scope.launch {
+                            save(SlimSetupPlan.cleanKey(typed))
+                            result = null
+                        }
+                    }) {
+                        Text("Save without checking")
                     }
-                }) {
-                    Text("Save without checking")
                 }
             }
         }

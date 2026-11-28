@@ -48,7 +48,13 @@ it keeps rising across upstream merges. Release tags are `v<name>`.
   works: model on disk, key accepted by a test call, accessibility service running (enabled but not running is
   "stalled"). Decisions without Android are in `SlimSetupPlan` (unit tested). A model picked in the setup takes over
   when its download ends (`SlimModelChoice`, called from `LocalModelDownloads`). The API key field is never saved
-  state and never logged.
+  state and never logged. Pasted and signed-in keys are both stored by `saveOpenRouterKey`.
+- `dictate/openrouter/`: "Sign in with OpenRouter" (OAuth PKCE), used by the setup's cleanup page and the Jev screen.
+  `OpenRouterOAuth` has no Android in it (unit tested, with real loopback sockets). The callback is
+  `http://localhost:<port>/callback` (port 48571, or a free one), listening on both loopback addresses only while a
+  sign-in waits. A code counts only with the `state` of that sign-in. `OpenRouterSignIn` holds the one running
+  sign-in outside any screen. The browser opens as a custom tab (an intent extra, no library) from the activity, so
+  that bringing `FlorisAppActivity` forward closes it. Never log the address, the code, the verifier or the key.
 - `HomeScreen`: the "Finish setup" card (`SlimSetupCard`) lists what is missing and opens that one step. The service
   is labelled with the app name and described by `slim__accessibility_*` strings (untranslated, so upstream's
   floating-button wording does not show in other languages).
@@ -112,5 +118,6 @@ Jev and History screens. Titles are literals, not string resources.
 
 Upstream tests that read the deleted keyboard assets are excluded in `app/build.gradle.kts`.
 
-`app/src/test/.../dictate/jev/JevPortTest.kt` and `dictate/styles/AppStylesTest.kt`. `JevLiveTest` calls the real
+`app/src/test/.../dictate/jev/JevPortTest.kt`, `dictate/styles/AppStylesTest.kt`, `app/setup/SlimSetupPlanTest.kt`
+and `dictate/openrouter/OpenRouterOAuthTest.kt`. `JevLiveTest` calls the real
 API with made-up sentences and runs only when `JEV_KEY` is set. Run them after changes to `dictate/jev/`.

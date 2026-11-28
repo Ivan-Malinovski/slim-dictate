@@ -5,17 +5,40 @@ import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.Login
 import androidx.compose.material.icons.filled.Spellcheck
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import dev.patrickgold.florisboard.app.FlorisPreferenceStore
+import dev.patrickgold.florisboard.app.setup.KeyCheck
+import dev.patrickgold.florisboard.app.setup.SlimSetupPlan
+import dev.patrickgold.florisboard.dictate.jev.DictateJev
+import dev.patrickgold.florisboard.dictate.openrouter.OpenRouterSignIn
+import dev.patrickgold.florisboard.dictate.openrouter.SignInFailure
+import dev.patrickgold.florisboard.dictate.openrouter.SignInState
 import dev.patrickgold.florisboard.lib.compose.FlorisScreen
+import dev.patrickgold.jetpref.datastore.model.collectAsState
+import dev.patrickgold.jetpref.datastore.ui.Preference
 import dev.patrickgold.jetpref.datastore.ui.PreferenceGroup
 import dev.patrickgold.jetpref.datastore.ui.SwitchPreference
+
+/** What to say when a sign-in ended without a key; shared with the setup. */
+internal fun signInProblem(reason: SignInFailure): String = when (reason) {
+    SignInFailure.Cancelled -> "Sign-in was cancelled."
+    SignInFailure.TimedOut -> "The sign-in took too long. Try again."
+    SignInFailure.NoBrowser -> "No browser could be opened. Paste a key instead."
+    SignInFailure.NoConnection -> "The sign-in did not get through. Check the connection and try again."
+    is SignInFailure.Refused -> "OpenRouter did not complete the sign-in (HTTP ${reason.httpCode}). Try again."
+}
 
 /** Local addition: Jev in front of the LLM, plus the spoken cancel/submit words. */
 @Composable
@@ -27,6 +50,7 @@ fun DictateJevScreen() = FlorisScreen {
     val prefs by FlorisPreferenceStore
 
     content {
+        val context = LocalContext.current
         // Grouped by what it does, summaries short enough to read in full.
         PreferenceGroup(title = "Cleanup") {
             SwitchPreference(
@@ -104,6 +128,35 @@ fun DictateJevScreen() = FlorisScreen {
             )
         }
         PreferenceGroup(title = "Connection") {
+            val signIn by OpenRouterSignIn.state.collectAsState()
+            val accounts by prefs.dictate.providerAccounts.collectAsState()
+            val jevKey by prefs.dictate.jevApiKey.collectAsState()
+            val savedKey = remember(accounts, jevKey) { DictateJev.apiKey(prefs) }
+            Preference(
+                icon = Icons.Default.Login,
+                title = "Sign in with OpenRouter",
+                summary = when (val current = signIn) {
+                    is SignInState.Waiting -> "Waiting for the browser. Tap to cancel."
+                    SignInState.Finishing -> "Checking…"
+                    is SignInState.Failed -> signInProblem(current.reason)
+                    is SignInState.Done ->
+                        if (current.check == KeyCheck.NoCredit) "Signed in. The account has no credit."
+                        else if (current.check == KeyCheck.Ok) "Signed in."
+                        else "Signed in. The test request did not get through."
+                    SignInState.Idle ->
+                        if (savedKey.isEmpty()) "No key to copy."
+                        else "Key saved: ${SlimSetupPlan.maskKey(savedKey)}. Signing in replaces it."
+                },
+                onClick = {
+                    when (signIn) {
+                        is SignInState.Waiting -> OpenRouterSignIn.cancel()
+                        SignInState.Finishing -> Unit
+                        else -> OpenRouterSignIn.start(context)
+                    }
+                },
+            )
+            // The outcome stays until the screen is left.
+            DisposableEffect(Unit) { onDispose { OpenRouterSignIn.dismiss() } }
             TextInputPreference(
                 pref = prefs.dictate.jevApiKey,
                 icon = Icons.Default.Key,

@@ -101,6 +101,21 @@ object SlimModelChoice {
     }
 }
 
+/** Stores an OpenRouter key, pasted or from signing in, and switches on what uses it. */
+suspend fun saveOpenRouterKey(key: String) {
+    val prefs by FlorisPreferenceStore
+    val dictate = prefs.dictate
+    val updated = dictate.providerAccounts.get().edit("openrouter") { it.copy(apiKey = key) }
+    dictate.providerAccounts.set(updated)
+    // A key set on the Jev screen would win over this one; the key entered last is the one meant.
+    dictate.jevApiKey.set("")
+    dictate.jevEnabled.set(true)
+    // The rewording default asks for an OpenAI key. Without one, rewording uses this key.
+    if (dictate.rewordingProviderId.get() == "openai" && updated["openai"]?.apiKey.isNullOrBlank()) {
+        dictate.rewordingProviderId.set("openrouter")
+    }
+}
+
 /** One tiny request with made-up text. It proves the key, the account's credit and the endpoint at once. */
 suspend fun checkOpenRouterKey(key: String): KeyCheck = try {
     JevClient(key).decide(

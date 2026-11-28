@@ -59,8 +59,8 @@ The setup helps you to do these things:
 1. Select and download a [speech model](#recommended-speech-models). The download continues during the next steps.
 2. Allow the microphone and notifications.
 3. Turn on the [accessibility service](#accessibility-service). This also turns on the floating pill.
-4. Optional: add your [OpenRouter](https://openrouter.ai) API key for [text cleanup](#text-cleanup). The setup tests
-   the key.
+4. Optional: connect [OpenRouter](https://openrouter.ai) for [text cleanup](#text-cleanup). Tap
+   **Sign in with OpenRouter**, or paste an API key. The setup tests the key.
 5. Add names that you use often, and select the spoken commands.
 6. Try a dictation.
 
@@ -148,6 +148,19 @@ the end:
 You can change these words or turn them off. They work without an API key.
 
 The Jev steps below need an OpenRouter API key. Without this key, Slim Dictate does not do them.
+
+### Sign in with OpenRouter
+
+You can get the key without copying it:
+
+1. Tap **Sign in with OpenRouter** in the setup, or on the **Jev** screen.
+2. Approve Slim Dictate on the OpenRouter page in your browser. The page suggests a spending limit of 5 USD for this
+   app. You can change the limit.
+3. The browser returns to Slim Dictate. If it does not, open Slim Dictate again.
+
+OpenRouter makes a new API key with the name "Slim Dictate". You can remove it on openrouter.ai. The sign-in uses
+OAuth with PKCE. The browser sends the answer to an address on the phone (`localhost`), which is open only during the
+sign-in. No other server is involved.
 
 ### Jev
 

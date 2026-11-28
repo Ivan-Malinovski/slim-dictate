@@ -36,6 +36,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -70,6 +71,10 @@ internal fun RecognitionCard(
     onCancel: () -> Unit,
     onFailureTap: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Replaces the line under a failure, where a tap leads somewhere else than usual. */
+    failureHint: Int? = null,
+    /** While set, the card says that the accessibility service is off, with a button that calls this. */
+    onSetUpAccessibility: (() -> Unit)? = null,
 ) {
     val state by DictateController.state.collectAsState()
     val level by DictateController.audioLevel.collectAsState()
@@ -156,7 +161,7 @@ internal fun RecognitionCard(
                     if (error != null) {
                         Text(
                             text = stringResource(
-                                if (error.action == DictateController.ErrorAction.OPEN_SETTINGS) {
+                                failureHint ?: if (error.action == DictateController.ErrorAction.OPEN_SETTINGS) {
                                     R.string.slim__voice_error_settings_hint
                                 } else {
                                     R.string.slim__voice_error_close_hint
@@ -176,6 +181,22 @@ internal fun RecognitionCard(
                             Icons.AutoMirrored.Filled.Send,
                             contentDescription = stringResource(R.string.dictate__voice_input_stop),
                         )
+                    }
+                }
+            }
+            if (onSetUpAccessibility != null && error == null) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().padding(start = 6.dp, top = 4.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.slim__voice_accessibility_notice),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = onSetUpAccessibility) {
+                        Text(stringResource(R.string.slim__voice_accessibility_set_up))
                     }
                 }
             }

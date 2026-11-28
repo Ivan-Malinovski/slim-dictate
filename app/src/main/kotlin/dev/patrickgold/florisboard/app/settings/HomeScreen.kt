@@ -231,9 +231,10 @@ fun HomeScreen() = FlorisScreen {
             )
         }
         // Hidden by dragging the pill to the bottom of the screen: say so, and offer the way back.
+        val pillOn by prefs.dictate.floatingButtonEnabled.collectAsState()
         val snoozeUntil by prefs.dictate.floatingButtonSnoozeUntil.collectAsState()
         val homeScope = rememberCoroutineScope()
-        if (snoozeUntil > System.currentTimeMillis()) {
+        if (pillOn && snoozeUntil > System.currentTimeMillis()) {
             StatusBanner(
                 icon = Icons.Default.VisibilityOff,
                 tone = BannerTone.Notice,
@@ -247,7 +248,7 @@ fun HomeScreen() = FlorisScreen {
             StatusBanner(
                 icon = Icons.Default.MicOff,
                 tone = BannerTone.Problem,
-                text = "Microphone access is off, so the pill cannot record. Tap to allow.",
+                text = "Microphone access is off, so nothing can be recorded. Tap to allow.",
                 onClick = {
                     val wanted = buildList {
                         add(Manifest.permission.RECORD_AUDIO)
@@ -365,10 +366,12 @@ fun HomeScreen() = FlorisScreen {
         TileRow(
             first = {
                 QuickTile(
-                    icon = if (pillServiceOn) Icons.Default.Adjust else Icons.Default.ErrorOutline,
+                    icon = if (pillOn && !pillServiceOn) Icons.Default.ErrorOutline else Icons.Default.Adjust,
                     title = "Floating pill",
+                    // The pill needs both its own switch and the accessibility service.
                     summary = when {
-                        !pillServiceOn -> "Not set up"
+                        !pillOn -> "Off"
+                        !pillServiceOn -> "Needs accessibility"
                         snoozeUntil > System.currentTimeMillis() -> "Hidden for now"
                         else -> "On"
                     },

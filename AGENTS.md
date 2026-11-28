@@ -36,6 +36,9 @@ See the README. Release signing reads the untracked `keystore.properties`. Unit 
 - The overlay has to be a `TYPE_ACCESSIBILITY_OVERLAY`: app overlays (chat heads) cover every activity. While it
   is up, `stopMicForeground` does nothing, because the pill's state collector would otherwise drop the microphone
   promotion before recording starts. It composes from a service, so theme code must not assume an `Activity`.
+- `recognition/VoiceSetup`: the popup says so when the microphone permission is missing, and offers "Set up" when
+  SwiftKey asks while the accessibility service is off. Both open Home. The popup cannot ask for the permission
+  itself: it is a `noHistory` activity.
 - `HomeScreen`: a card asking for the accessibility service and banners for a missing microphone permission or API
   key replace the setup wizard. The service is labelled with the app name and described by `slim__accessibility_*`
   strings (untranslated, so upstream's floating-button wording does not show in other languages).

@@ -49,8 +49,10 @@ object SwiftKeyHandback {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    fun isSwiftKey(caller: String?): Boolean = caller in PACKAGES
+
     /** Only when we can insert ourselves; otherwise SwiftKey gets the result as any caller does. */
-    fun appliesTo(caller: String?, serviceRunning: Boolean): Boolean = serviceRunning && caller in PACKAGES
+    fun appliesTo(caller: String?, serviceRunning: Boolean): Boolean = serviceRunning && isSwiftKey(caller)
 
     /**
      * Whether it is time to write. Times are uptime milliseconds; [inputStartedAt] is 0 where Android cannot

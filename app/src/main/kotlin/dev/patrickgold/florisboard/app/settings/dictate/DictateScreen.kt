@@ -91,6 +91,7 @@ import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.patrickgold.florisboard.R
 import dev.patrickgold.florisboard.app.settings.search.settingsSearchAnchor
 import dev.patrickgold.florisboard.app.FlorisPreferenceStore
@@ -213,6 +214,13 @@ fun DictateScreen() = FlorisScreen {
         }
         val pillOn by prefs.dictate.floatingButtonEnabled.collectAsState()
         val pillSnoozeUntil by prefs.dictate.floatingButtonSnoozeUntil.collectAsState()
+        // Local change: switched on is not enough, the pill also needs the accessibility service.
+        val pillContext = LocalContext.current
+        var pillServiceOn by remember { mutableStateOf(isOverlayServiceEnabled(pillContext)) }
+        LifecycleResumeEffect(Unit) {
+            pillServiceOn = isOverlayServiceEnabled(pillContext)
+            onPauseOrDispose {}
+        }
         PreferenceGroup(title = "Dictation") {
             Preference(
                 icon = Icons.Default.Adjust,
@@ -220,6 +228,7 @@ fun DictateScreen() = FlorisScreen {
                 title = "Floating pill",
                 summary = when {
                     !pillOn -> "Off"
+                    !pillServiceOn -> "Needs accessibility"
                     pillSnoozeUntil > System.currentTimeMillis() ->
                         "Hidden until " + java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT)
                             .format(java.util.Date(pillSnoozeUntil))

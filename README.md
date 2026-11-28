@@ -1,158 +1,276 @@
 # Slim Dictate
 
-Dictation in any Android app, from a floating button or your keyboard's microphone key. Nothing else.
+Slim Dictate is an Android app for dictation. You speak, and the app puts the text into other apps.
 
-Slim Dictate is an unofficial fork of [Dictate](https://github.com/DevEmperor/DictateKeyboard) by
-[DevEmperor](https://github.com/DevEmperor), which is itself a fork of
-[FlorisBoard](https://github.com/florisboard/florisboard). It keeps the **floating pill** and removes the keyboard,
-then adds a cleanup step that only calls a language model when a dictation needs it.
+Slim Dictate is an unofficial fork of [Dictate Keyboard](https://github.com/DevEmperor/DictateKeyboard) by
+[DevEmperor](https://github.com/DevEmperor). It is a smaller version: it keeps the dictation functions and removes
+the keyboard. It also adds some improvements, for example to the text cleanup.
 
-Please report problems with this fork [here](https://github.com/Ivan-Malinovski/slim-dictate/issues), not to the
-upstream project. For the full app, with a keyboard and a Wear OS companion, use upstream Dictate.
+If you want a keyboard or a Wear OS app, use Dictate Keyboard. Report problems with Slim Dictate
+[in this repository](https://github.com/Ivan-Malinovski/slim-dictate/issues), not to the Dictate Keyboard project.
 
-## What is different
+<p align="center">
+  <img src="docs/media/pill-dictation.gif" width="412" alt="A dictation with the floating pill: the live text appears, then the result goes into the text field">
+</p>
+<p align="center">
+  <img src="docs/media/pill.jpg" width="412" alt="The floating pill records above the keyboard and shows the live text">
+</p>
 
-Based on Dictate 6.5.0.
+## Changes from Dictate Keyboard
 
-**Removed** (most of the source stays in the tree, so upstream releases can still be merged; the keyboard's asset
-files and the phone side of the watch sync are deleted)
+Slim Dictate is based on Dictate Keyboard 6.5.0.
 
-- The keyboard, its spell checker and setup flow
-- The Wear OS app and watch sync
-- The translation bar, text scanning, stickers and clipboard entry points
-- Dictate Cloud (upstream's paid credit service), Google Play billing, the "What's new" tours and changelog popup,
-  the rate and donate reminders, and the page advertising other apps
-- All CPU architectures except `arm64-v8a`
+### Removed
 
-**Added**
+- The keyboard, the spell checker and the keyboard setup
+- The Wear OS app and the watch sync
+- The translation bar, text scan, stickers and the clipboard screens
+- Dictate Cloud (the paid credit service) and Google Play billing
+- The "What's new" screens, the changelog popup, the rate and donate reminders, and the page for other apps
+- All processor types other than `arm64-v8a`
 
-- **Jev gate.** [Jev](https://openrouter.ai) (`typesafe/jev-1.14`, an alpha API on OpenRouter) answers yes/no
-  questions about a transcript: is something misheard, restated, a list, a number written in words? Fillers can be
-  removed without a language model, and the model is only called when something else needs fixing.
-- **Name repair.** Misheard names are matched, by spelling and by sound, against your custom words and against names
-  visible on screen, and Jev confirms each one. A name confirmed from the screen several times becomes a custom word.
-- **Clock times and numbers** written as digits.
-- **Spoken commands.** End with "cancel" to throw a dictation away, or "submit" to send it (presses Enter). Both
-  words can be changed or switched off.
-- **Styles per app.** A tone and a "one sentence per line" layout for chosen apps. A **Messenger** style is included,
-  switched off, as an example.
-- **Live text** while you speak, also with the on-device Parakeet model.
-- **Pill:** opacity setting, fades, and drag to the bottom edge to hide it for a while.
-- Redesigned settings with word replacements and custom words up front, and "Save words" from history.
+Most of the source code for these functions stays in the repository. This makes it easier to merge new versions of
+Dictate Keyboard.
+
+### Added or changed
+
+- A [text cleanup](#text-cleanup) step that uses a language model only when it is necessary
+- Correction of names that the transcription gets wrong
+- Clock times and numbers as digits
+- The spoken commands "cancel" and "submit"
+- A text style for each app that you select
+- Live text with the on-device Parakeet model
+- Text insertion and a voice card for [Microsoft SwiftKey](#microsoft-swiftkey)
+- A floating pill that can fade, and that you can drag to the bottom edge to hide it for some time
+- New settings screens
 
 ## Install
 
-Download the APK from [Releases](https://github.com/Ivan-Malinovski/slim-dictate/releases). It needs Android 8.0 or
-newer on an arm64 device. It installs as its own app (`slimdictate.malinov.ski`), next to upstream Dictate if you
-have it. Use only one of the two pills at a time.
+You need Android 8.0 or later on an `arm64` device.
 
-Then, in the app:
+1. Download the APK from [Releases](https://github.com/Ivan-Malinovski/slim-dictate/releases).
+2. Install the APK and open Slim Dictate.
+3. Give the app access to the microphone.
+4. Turn on the [accessibility service](#accessibility-service).
+5. Under **AI providers**, select how to transcribe. Use a cloud provider with your API key, or download an on-device
+   model.
+6. To use the floating pill, open **Floating pill** and turn on **Show the pill**. It is off at first.
+7. Optional: add your [OpenRouter](https://openrouter.ai) API key under **AI providers**. Some of the text cleanup
+   needs it.
 
-1. Allow the microphone (the Home screen asks if it is missing).
-2. Switch on the accessibility service. This is recommended even if you only dictate from a keyboard; see below.
-3. Choose how to transcribe under AI providers: a cloud provider with your own API key, or an on-device model. A
-   downloaded model is selected for you while the chosen provider has no key.
-4. Add your own [OpenRouter](https://openrouter.ai) key under AI providers to use rewording and Jev.
+The app ID is `slimdictate.malinov.ski`. You can have Slim Dictate and Dictate Keyboard on the same device. Use only
+one floating pill at a time.
 
-## The accessibility service
+## Accessibility service
 
-The Home screen shows a card until the service is on. Tap **Turn on**, then pick "Slim Dictate" in Android's list.
-For a sideloaded app Android may call it a restricted setting: open Slim Dictate's app info, tap the ⋮ menu, allow
-restricted settings, and try again.
+We recommend that you turn on the service, also if you dictate only from a keyboard.
 
-| With the service on | Without it |
+| Service on | Service off |
 |---|---|
-| The floating pill appears and types into the focused field | No pill |
-| SwiftKey dictations are inserted by Slim Dictate itself | Many apps silently lose the text |
-| The voice popup SwiftKey opens covers chat bubbles such as Messenger's | It opens hidden underneath them |
-| With an OpenRouter key, names on screen help to repair misheard ones | Only your custom words do |
+| The floating pill can put text into the selected text field | There is no floating pill |
+| Slim Dictate puts SwiftKey dictations into the text field | Many apps lose the text |
+| The SwiftKey voice card shows above chat bubbles, for example Messenger bubbles | The card can be behind the bubbles |
+| With an OpenRouter key, names on the screen help to correct names | Only your custom words help |
 
-The service can read and write text in other apps, which is a lot of trust. What it reads is listed under
-[Privacy](#privacy). Some banking apps warn about any sideloaded app that has an accessibility service; switching it
-off while you use such an app is the simple way around that.
+To turn on the service:
 
-## Use it with Microsoft SwiftKey
+1. On the Home screen, tap **Turn on**.
+2. In the Android list, select **Slim Dictate** and turn it on.
 
-1. In SwiftKey's settings, under **Rich input**, turn off **Multimodal Voice Typing** (SwiftKey's own voice typing).
-2. [Switch on the accessibility service](#the-accessibility-service).
-3. Tap SwiftKey's microphone in any text field. If Android asks which app to use, choose Slim Dictate.
+Android can block this for an app that you did not install from an app store. If it does, open the app info for Slim
+Dictate, tap the ⋮ menu and allow restricted settings. Then do the two steps again.
 
-A card with live text opens at the bottom of the screen. It sends when you stop speaking, or at once when you tap it
-or its send button; the X cancels. The finished text is typed into the field, or copied to the clipboard if the app
-refuses it.
+Remember these points:
+
+- The service can read and change text in other apps. See [Privacy](#privacy) for what Slim Dictate reads.
+- Some bank apps show a warning when such a service is on. Turn off the service while you use the bank app.
+- If the floating pill does not show after an update, turn the service off and then on again.
+
+## Microsoft SwiftKey
+
+1. In the SwiftKey settings, open **Rich input** and turn off **Multimodal Voice Typing**.
+2. Turn on the [accessibility service](#accessibility-service).
+3. In a text field, tap the SwiftKey microphone. If Android asks for an app, select Slim Dictate.
+
+<p align="center">
+  <img src="docs/media/swiftkey.jpg" width="412" alt="The Slim Dictate voice card above SwiftKey, with live text, a cancel button and a send button">
+</p>
+
+A card shows at the bottom of the screen and records. It ends the dictation when you stop speaking. To end it
+immediately, tap the card or the send button. To cancel, tap **X**.
+
+Slim Dictate puts the text into the field. If the app does not accept the text, Slim Dictate copies it to the
+clipboard. If the service is off, the card shows a **Set up** button.
 
 ## Other keyboards and apps
 
-Keyboards and apps can ask Slim Dictate to dictate for them, as with upstream Dictate:
+Other keyboards and apps can use Slim Dictate in three ways:
 
-- **As a voice keyboard.** Enable "Slim Dictate voice input" in Android's on-screen keyboard settings. Keyboards
-  such as HeliBoard then switch to it from their mic key. The pill is hidden while it is in use.
-- **As a voice popup**, for apps and keyboards that ask Android to recognise speech.
-- **As a speech recognition service**, where Android or an app lets you choose one. On Android 15 and newer this
-  works only while Slim Dictate is already running, for example with the pill switched on.
+- **Voice keyboard.** In the Android keyboard settings, turn on **Slim Dictate voice input**. Keyboards such as
+  HeliBoard can then open it with their microphone key. The floating pill is hidden during this time.
+- **Voice popup.** Apps and keyboards that ask Android for speech recognition can open it.
+- **Speech recognition service.** You can select it where Android or an app gives you the choice. On Android 15 and
+  later, Slim Dictate must already run, for example with the floating pill on.
 
-The keyboard decides whether it uses any of these. Gboard and Samsung Keyboard stick to their own or Google's voice
-input. The popup shows live text where the transcription provider supports it (see "Live text" below); the voice
-keyboard does not. "submit" is removed from the text but does not press Enter on these routes.
+Each keyboard decides which voice input it uses. Gboard and Samsung Keyboard use their own or Google's voice input.
+The voice keyboard does not show live text. In these three ways, and with SwiftKey, "submit" does not press Enter.
 
-## Defaults
+## Text cleanup
 
-**No API key is included.** Without one, transcripts are inserted without the Jev and rewording steps.
+A cloud provider or an on-device model changes your speech into text. Then Slim Dictate looks for a spoken command at
+the end:
+
+- "cancel" discards the dictation.
+- "submit" removes the word. With the floating pill, it also presses Enter.
+
+You can change these words or turn them off. They work without an API key.
+
+The Jev steps below need an OpenRouter API key. Without this key, Slim Dictate does not do them.
+
+### Jev
+
+Jev (`typesafe/jev-1.14`) is a model on OpenRouter. It does not write text. It gives the probability that the answer
+to a yes/no question is "yes". Slim Dictate uses an alpha interface for Jev, which can change.
+
+Slim Dictate uses Jev to do these tasks:
+
+- Decide if a word must change to a similar name.
+- Decide if a number is a clock time, and write it in the 24-hour format. If the sentence does not show morning or
+  afternoon, Slim Dictate uses the afternoon.
+- Remove filler words and repeated words. This step can only delete words.
+- Set the first letter to upper case or lower case.
+- Decide if the language model is necessary.
+
+### Names on the screen
+
+When a dictation ends, the accessibility service reads the visible text on the screen one time. The phone then does
+these steps:
+
+1. It finds the words that look like names.
+2. It compares them with the words in your transcript, by spelling and by sound.
+3. If two words are similar, Jev decides if Slim Dictate must replace the word.
+
+Slim Dictate does the same with your custom words. If it uses the same name from the screen three times, it adds the
+name to your custom words.
+
+The screen read has a short time limit, so it can miss some text. It does not read password fields, text that you
+cannot see or the screens of Slim Dictate. To turn off these functions, open **Jev & spoken words**.
+
+### Language model
+
+The language model gets the transcript if Jev finds one of these problems:
+
+- A word that looks wrong
+- A sentence that stops early or has no punctuation
+- A mix of Danish and English that looks wrong
+- A phrase that you said again or corrected
+- A list
+- A number in words
+
+The "Jev fix-up" prompt tells the model to correct these problems. It also tells the model not to rewrite, summarize,
+translate or add text. Slim Dictate discards an answer that is less than half or more than 1.5 times as long as the
+input. If the model fails, you get the text from the Jev step.
+
+| Condition | Result |
+|---|---|
+| Rewording is off | Only the Jev changes apply |
+| Rewording is on, Jev is off | The language model gets each dictation |
+| Rewording is on, Slim Dictate cannot connect to Jev | The language model gets the dictation |
+| Rewording is on, and the app in front has a text style with a tone | The language model also applies the tone |
+
+### Default model
+
+The default language model is `qwen/qwen3.7-flash`. In a small test, it was one of the fastest models that gave the
+result that we wanted. We did the test in October 2026, with some made-up sentences in Danish and English. The test
+used a desktop version of this cleanup and a shorter prompt.
+
+| Model | Result in the test |
+|---|---|
+| Qwen 3.7 Flash | 1.1 to 1.6 seconds. It corrected names and technical words, and kept both languages. |
+| Gemini 2.5 Flash Lite | Approximately 0.5 seconds, but no upper case letters or punctuation |
+| Qwen 3.8 27B | A similar result in 0.4 to 2.3 seconds, with one answer after 6 seconds |
+| Other models | Slower, or with errors, translated words or a changed meaning |
+
+In the same test, the Jev check took approximately 0.25 seconds. These numbers are not a benchmark.
+
+You can select a different model under **AI providers**. Keep reasoning off for Qwen. With reasoning on, it gave no
+text.
+
+## Default settings
+
+The app contains no API key.
 
 | Setting | Default |
 |---|---|
-| Transcription provider | OpenAI (as upstream). A downloaded on-device model replaces it while it has no key |
-| Rewording | OpenRouter, `qwen/qwen3.7-flash`, reasoning off, once you add a key |
-| Automatic prompt | "Jev fix-up", written for **Danish and/or English** dictation |
-| Jev, name repair, on-screen names, learning | On (they do nothing without a key) |
-| Ambiguous clock times | Afternoon: "half past four" becomes 16:30 |
-| Spoken words | "cancel" and "submit", on |
-| Live text | On, with on-device Parakeet-type or streaming models and cloud realtime providers, not Whisper |
+| Transcription provider | OpenAI. If it has no key, a downloaded on-device model replaces it. |
+| Rewording | OpenRouter with `qwen/qwen3.7-flash`, reasoning off. It needs your key. |
+| Automatic prompt | "Jev fix-up", for Danish and English |
+| Jev and name correction | On. They need your key. |
+| Clock times | Afternoon if the time is not clear. "Half past four" becomes 16:30. |
+| Spoken commands | "cancel" and "submit" |
+| Live text | On. It works with Parakeet and streaming on-device models and with cloud realtime providers, but not with Whisper. |
 | Custom words and replacements | Empty |
-| Messenger style | Off |
+| Messenger text style (an example) | Off |
 
-If you dictate in other languages, edit the "Jev fix-up" prompt. The time and name matching understands Danish and
-English, and the question that asks Jev about a name assumes technical vocabulary
-(see [`dictate/jev/`](app/src/main/kotlin/dev/patrickgold/florisboard/dictate/jev)).
+For other languages, change the "Jev fix-up" prompt. The clock time function knows Danish and English. The name check
+expects technical words. See [`dictate/jev/`](app/src/main/kotlin/dev/patrickgold/florisboard/dictate/jev).
 
 ## Privacy
 
-The fork adds no server of its own, no analytics and no crash reporting.
+Slim Dictate adds no server, no analytics and no crash reports.
 
-- **Audio** goes to the transcription provider you choose. With an on-device model it stays on the phone.
-- **Custom words** are sent to that provider along with the audio, as a spelling hint.
-- **Rewording** sends the transcript to the rewording provider.
-- **Jev** (when on and a key is set) sends the transcript to OpenRouter, with the candidate names it is asked about.
-  Those can come from your custom words or from the screen.
-- **Screen text.** The accessibility service reads the text field you dictate into and notes which app is in front.
-  With "on-screen names" on, it also reads the visible text once when a dictation finishes (password fields are
-  skipped). The matching happens on the phone; only matched names are sent to Jev. A name learned this way becomes
-  a custom word, so it is later sent like any other. Both can be switched off on the Jev screen.
-- **Voice input.** A keyboard or app that asks for voice input gets the finished text back (for SwiftKey, the
-  accessibility service types it instead). Each request records
-  with your chosen provider and keys.
-- **History** and settings are stored on the phone. Android's backup, which in the cloud only runs end-to-end
-  encrypted, and device-to-device transfer include the settings (API keys among them), not the history.
-- **Downloads** such as on-device models come from upstream Dictate's GitHub releases.
-- The logs written by the added features contain counts and timings, never dictated text.
+| Data | Where it goes |
+|---|---|
+| Audio | To your transcription provider. With an on-device model, it stays on the phone. |
+| Custom words | To your transcription provider with the audio, to help with spelling |
+| Transcript, when the language model runs | To your rewording provider |
+| Transcript, when Jev is on and has a key | To OpenRouter |
+| Names, when a word is similar to a name | To OpenRouter: all your custom words, and the similar names from the screen |
+| Other text that the name check reads | It stays on the phone |
+| History and settings | They stay on the phone, but see Android backup below |
+
+- The accessibility service reads the text field that you dictate into. It also reads which app is in front.
+- A name that Slim Dictate learns from the screen becomes a custom word. It then goes where your custom words go.
+- A keyboard or app that asks for voice input gets the final text.
+- Android backup and device transfer include the settings and the API keys, but not the history. The Android cloud
+  backup runs only with end-to-end encryption.
+- On-device models download from the GitHub releases of Dictate Keyboard.
+- The logs of the added functions contain counts and times. They do not contain dictated text.
 
 ## Build
 
-You need JDK 21 and the Android SDK (platform 36, with the NDK and CMake versions the build asks for).
+You need JDK 21 and the Android SDK (platform 36, and the NDK and CMake versions that the build asks for).
 
 ```sh
-tools/fetch-sherpa-onnx.sh          # on-device speech libraries, not stored in git
+tools/fetch-sherpa-onnx.sh          # gets the on-device speech libraries
 ./gradlew :app:testDebugUnitTest
-./gradlew :app:assembleRelease      # app/build/outputs/apk/release/
+./gradlew :app:assembleRelease      # output: app/build/outputs/apk/release/
 ```
 
-To sign a release, copy `keystore.properties.template` to `keystore.properties` and point it at your own key.
-Without it the release APK is unsigned.
+To sign the APK, copy `keystore.properties.template` to `keystore.properties` and enter your key. Without this file,
+the release APK has no signature.
 
-## License and credits
+## Credits
 
-[Apache License 2.0](LICENSE), as upstream. See [NOTICE](NOTICE) for attributions. Dictate is made by DevEmperor,
-who takes [donations](https://paypal.me/DevEmperor); FlorisBoard by The FlorisBoard Contributors. Neither is
-affiliated with or endorses this fork. Files changed from upstream say so.
+Most of Slim Dictate is the work of other people.
 
-Much of the code added in this fork was written with AI coding agents.
+- **[Dictate Keyboard](https://github.com/DevEmperor/DictateKeyboard)** by
+  [DevEmperor](https://github.com/DevEmperor) is the app that Slim Dictate comes from. The dictation, the providers
+  and the floating button are from this app. You can [support DevEmperor](https://paypal.me/DevEmperor).
+- **[FlorisBoard](https://github.com/florisboard/florisboard)** by Patrick Goldinger and The FlorisBoard
+  Contributors is the keyboard that Dictate Keyboard comes from.
+- **[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)** and
+  [ONNX Runtime](https://github.com/microsoft/onnxruntime) run speech recognition on the device.
+- **Speech models** come from NVIDIA, OpenAI, Banafo, FluidVoice, moondream, Alibaba, DataoceanAI, SaluteDevices and
+  others. The app also uses the Silero VAD and Smart Turn models. [NOTICE](NOTICE) gives the authors and licenses.
+- **[thinking-orbs](https://github.com/Jakubantalik/thinking-orbs)** by Jakub Antalik (MIT) is the source of the
+  Lattice button design.
+
+AI coding agents wrote much of the code that this fork adds.
+
+DevEmperor and The FlorisBoard Contributors have no connection with Slim Dictate and do not endorse it.
+
+## License
+
+Slim Dictate uses the [Apache License 2.0](LICENSE), the same as Dictate Keyboard. [NOTICE](NOTICE) contains the
+attributions. Changed files have a notice.

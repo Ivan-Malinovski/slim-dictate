@@ -9,6 +9,11 @@
     <string name="slim__voice_error_settings_hint" translatable="false">Tap to open settings</string>
     <string name="slim__voice_error_close_hint" translatable="false">Tap to close</string>
     <string name="slim__voice_open_settings" translatable="false">Open settings</string>
+    <!-- Slim Dictate: unfinished setup, pointed out on the voice popup. -->
+    <string name="slim__voice_mic_missing" translatable="false">Microphone access is off</string>
+    <string name="slim__voice_mic_hint" translatable="false">Tap to open Slim Dictate and allow it</string>
+    <string name="slim__voice_accessibility_notice" translatable="false">SwiftKey may lose this text without the accessibility service.</string>
+    <string name="slim__voice_accessibility_set_up" translatable="false">Set up</string>
     <!-- Slim Dictate: the accessibility service does more than upstream's floating button, so it is named after
          the app and described here instead of with upstream's translated strings. -->
     <string name="slim__accessibility_summary" translatable="false">Type your dictation into other apps.</string>

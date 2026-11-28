@@ -12,7 +12,9 @@
 
 package dev.patrickgold.florisboard.dictate.recognition
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.view.WindowManager
@@ -33,8 +35,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.core.content.ContextCompat
+import dev.patrickgold.florisboard.R
+import dev.patrickgold.florisboard.app.FlorisAppActivity
 import dev.patrickgold.florisboard.app.FlorisPreferenceStore
 import dev.patrickgold.florisboard.app.apptheme.FlorisAppTheme
+import dev.patrickgold.florisboard.app.settings.dictate.isOverlayServiceEnabled
 import dev.patrickgold.florisboard.dictate.DictateController
 import dev.patrickgold.florisboard.dictate.overlay.DictateAccessibilityService
 import dev.patrickgold.florisboard.dictate.ui.AudioReactiveCloudOrbView
@@ -47,6 +53,7 @@ import dev.patrickgold.florisboard.dictate.ui.AudioReactiveCloudOrbView
  * transcribes through the shared [RecognitionSession] and returns the text via
  * [RecognizerIntent.EXTRA_RESULTS] for the caller to insert. A failure stays on the card with its reason.
  * SwiftKey is the exception (local change): this activity only hands it to [RecognitionOverlay].
+ * The card also points to the app while setup is unfinished (local change, [VoiceSetup]).
  */
 class RecognitionActivity : ComponentActivity() {
 
@@ -54,14 +61,24 @@ class RecognitionActivity : ComponentActivity() {
     private var orb: AudioReactiveCloudOrbView? = null
     private var finished = false
 
+    // Local change.
+    private var setup = VoiceSetup.COMPLETE
+
     /** Why the request failed, while the card shows it. */
     private var failure by mutableStateOf<DictateController.UiState.Error?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        setup = VoiceSetup.of(
+            caller = callingPackage,
+            micGranted = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+                PackageManager.PERMISSION_GRANTED,
+            serviceEnabled = isOverlayServiceEnabled(this),
+        )
         // Local change: for SwiftKey the accessibility service shows the popup, in a window that also covers app
         // overlays such as chat bubbles (an activity opens underneath those), and inserts the text itself.
-        if (SwiftKeyHandback.appliesTo(callingPackage, DictateAccessibilityService.isRunning) &&
+        if (setup != VoiceSetup.MICROPHONE_MISSING &&
+            SwiftKeyHandback.appliesTo(callingPackage, DictateAccessibilityService.isRunning) &&
             DictateAccessibilityService.showVoiceOverlay()
         ) {
             finished = true
@@ -86,7 +103,12 @@ class RecognitionActivity : ComponentActivity() {
                 RecognitionPopup(cloud, accent)
             }
         }
-        session = RecognitionSession(applicationContext, host).also { it.start() }
+        // Local change: without the permission the recording would only fail with a technical message.
+        if (setup == VoiceSetup.MICROPHONE_MISSING) {
+            failure = DictateController.UiState.Error(getString(R.string.slim__voice_mic_missing))
+        } else {
+            session = RecognitionSession(applicationContext, host).also { it.start() }
+        }
     }
 
     @Composable
@@ -109,6 +131,8 @@ class RecognitionActivity : ComponentActivity() {
                 onSend = { session?.stop() },
                 onCancel = { cancelAndFinish() },
                 onFailureTap = { actOnFailure() },
+                failureHint = R.string.slim__voice_mic_hint.takeIf { setup == VoiceSetup.MICROPHONE_MISSING },
+                onSetUpAccessibility = if (setup == VoiceSetup.ACCESSIBILITY_ADVISED) ::openApp else null,
             )
         }
     }
@@ -141,6 +165,10 @@ class RecognitionActivity : ComponentActivity() {
     /** A tap on the card while it shows a failure: to the setting that fixes it, where there is one. */
     private fun actOnFailure() {
         if (finished) return
+        if (setup == VoiceSetup.MICROPHONE_MISSING) {
+            openApp()
+            return
+        }
         finished = true
         if (failure?.action == DictateController.ErrorAction.OPEN_SETTINGS) {
             DictateController.openProviderSettings(this)
@@ -148,6 +176,16 @@ class RecognitionActivity : ComponentActivity() {
             DictateController.clearError()
         }
         finish()
+    }
+
+    /** Local change: ends the request and opens the Home screen, which asks for whatever is still missing. */
+    private fun openApp() {
+        if (finished) return
+        cancelAndFinish()
+        startActivity(
+            Intent(this, FlorisAppActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+        )
     }
 
     private fun cancelAndFinish() {

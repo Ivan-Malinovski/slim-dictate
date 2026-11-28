@@ -16,6 +16,11 @@ If you want a keyboard or a Wear OS app, use Dictate Keyboard. Report problems w
 <p align="center">
   <img src="docs/media/swiftkey.jpg" width="412" alt="The Slim Dictate voice card above SwiftKey, with live text, a cancel button and a send button">
 </p>
+<p align="center">
+  <img src="docs/media/app-home.jpg" width="260" alt="The Home screen: add a word or a shortcut, copy the last dictation, open the history and see the time saved">
+  <img src="docs/media/app-dictionary.jpg" width="260" alt="The Dictionary screen with a list of your own names and words">
+  <img src="docs/media/app-tone.jpg" width="260" alt="The Tone screen: select an app, then select how your words come out">
+</p>
 
 ## Changes from Dictate Keyboard
 

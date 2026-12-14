@@ -111,6 +111,9 @@ import dev.patrickgold.florisboard.keyboardManager
 import dev.patrickgold.florisboard.dictate.jev.CorrectionLearner
 import dev.patrickgold.florisboard.dictate.jev.DictateJev
 import dev.patrickgold.florisboard.dictate.jev.FixCheck
+import dev.patrickgold.florisboard.dictate.jev.ConversationContext
+import dev.patrickgold.florisboard.dictate.jev.JevDefaults
+import dev.patrickgold.florisboard.dictate.jev.MeaningCheck
 import dev.patrickgold.florisboard.dictate.jev.RequestMemo
 import dev.patrickgold.florisboard.lib.util.AppVersionUtils
 import org.florisboard.lib.kotlin.curlyFormat
@@ -2641,6 +2644,7 @@ object DictateController {
         val wantsLive = live || spokenCommand != null
         val blocker = if (wantsLive) currentRewordingBlocker() else null
         val isLive = wantsLive && blocker == null
+        var contextEditor: String? = null
         if (blocker != null) {
             swallowedRewording = DictateApiException(
                 if (blocker == RewordingBlocker.NO_KEY) {
@@ -2678,7 +2682,9 @@ object DictateController {
             } else {
                 // Slim Dictate: bound automatic cleanup across the gate, retries and early requests.
                 android.util.Log.i("DictateJev", "cleanup start")
-                withTimeoutOrNull(8_000L) { postProcessTranscript(appContext, text) } ?: run {
+                withTimeoutOrNull(8_000L) {
+                    postProcessTranscript(appContext, text, onEditor = { contextEditor = it })
+                } ?: run {
                     android.util.Log.w("DictateJev", "cleanup timed out, keeping transcript")
                     swallowedRewording = java.net.SocketTimeoutException("Automatic cleanup timed out")
                     appendAutoApplySnippets(appContext, text)
@@ -2846,6 +2852,10 @@ object DictateController {
         }
         recordHistory(appContext, dictated, originalForHistory, recordedSeconds, capture, reworded = isLive)
         discardRetainedAudio()
+        // Slim Dictate: remember terms only after output succeeds, never for a preview or replay.
+        if (inField.isNotBlank() && capture?.isReplay != true && prefs.dictate.jevConversation.get()) {
+            contextEditor?.let { DictateJev.remember(it, casedOutput) }
+        }
         // Local addition: learn from the words the user fixes by hand. Not for a sent message (nothing left to
         // fix) or a live prompt's answer (not heard).
         if (outputTarget == OutputTarget.OVERLAY && !isLive && inField.isNotEmpty() && capture?.isReplay != true &&
@@ -5040,6 +5050,7 @@ object DictateController {
         context: Context,
         rawTranscript: String,
         appStyle: AppStyle? = styleThisDictation,
+        onEditor: (String) -> Unit = {},
     ): String {
         // An early pass (clean while you talk) sends the same requests but shows and records nothing.
         val ahead = RequestMemo.isAhead()
@@ -5049,7 +5060,13 @@ object DictateController {
         var llmAllowed = true
         var restated = false
         var transcript = rawTranscript
-        val gated = DictateJev.gate(prefs, rawTranscript)
+        var hints = emptyList<String>()
+        val allowContext = outputTarget == OutputTarget.OVERLAY ||
+            (outputTarget == OutputTarget.RECOGNITION_SERVICE && !recognitionFieldSensitive)
+        val gated = DictateJev.gate(prefs, rawTranscript, allowContext) { editor, terms ->
+            onEditor(editor)
+            hints = terms
+        }
         if (gated != null) {
             transcript = gated.text.ifBlank { rawTranscript }
             llmAllowed = gated.needsLlm
@@ -5112,13 +5129,23 @@ object DictateController {
             }
             if (!blockerFree) { if (!ahead) noteSkippedRewording(context); continue }
             if (!canReword) continue
+            // Slim Dictate: keep topic terms out of custom prompts and third-party accounts.
+            val builtIn = instruction == JevDefaults.PROMPT
+            if (builtIn && (restated || MeaningCheck.revised(text))) {
+                instruction += "\n\n" + MeaningCheck.REVISION
+                if (MeaningCheck.revised(text)) instruction += MeaningCheck.EXPLICIT
+            }
+            if (hints.isNotEmpty() && builtIn && rewordingAccount().providerId == "openrouter") {
+                instruction += "\n\n${ConversationContext.GUIDANCE} Topic terms: " + hints.joinToString(", ")
+            }
             if (style != null && p === toneCarrier) instruction += "\n\n" + AppStyleTone.addendum(style)
             if (!ahead) _state.value = UiState.Rewording(p.name ?: context.getString(R.string.dictate__status_rewording))
             val before = text
             val t0 = System.nanoTime()
             val reworded = rewordOrKeep(text) { requestReword(instruction, text, p.reasoning) }
             // Behind the Jev gate the LLM only fixes: a rewrite is dropped and the input stays (see [FixCheck]).
-            val rewrite = gated != null && !FixCheck.isFix(before, reworded, restated)
+            val rewrite = (gated != null && !FixCheck.isFix(before, reworded, restated)) ||
+                (builtIn && !MeaningCheck.safe(before, reworded))
             text = if (rewrite) before else reworded
             if (gated != null) {
                 android.util.Log.i(

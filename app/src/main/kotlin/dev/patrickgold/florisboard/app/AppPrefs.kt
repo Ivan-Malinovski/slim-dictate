@@ -1111,6 +1111,8 @@ abstract class FlorisPreferenceModel : PreferenceModel() {
         val jevTermRepair = boolean(key = "dictate__jev_term_repair", default = true)
         val jevTimes = boolean(key = "dictate__jev_times", default = true)
         // Names and identifiers visible on screen join the custom words for the misheard-name fix. Local matching.
+        // Slim Dictate: optional, short-lived context for spelling hints.
+        val jevConversation = boolean(key = "dictate__jev_conversation", default = false)
         val jevScreenVocab = boolean(key = "dictate__jev_screen_vocab", default = true)
         // A name Jev corrects to, seen on screen, several times is added to the custom words, so it works
         // without the screen from then on. The tally is "term<TAB>count" lines.

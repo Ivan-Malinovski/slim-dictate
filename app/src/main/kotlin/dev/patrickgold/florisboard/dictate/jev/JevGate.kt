@@ -24,6 +24,8 @@ class JevGate(
     private val vocabulary: List<String>,
     private val screenVocabulary: List<String> = emptyList(),
     private val corrections: List<CorrectionLearning.Fix> = emptyList(),
+    private val topic: List<String> = emptyList(),
+    private val overlaps: List<TermRepair.Candidate> = emptyList(),
 ) {
     /**
      * [fromScreen]: names that were corrected to a word seen on screen (and are not custom words yet).
@@ -52,14 +54,27 @@ class JevGate(
                 val matched = if (matching) TermRepair.find(input, vocabulary, screenVocabulary) else emptyList()
                 // A fix the user has made before beats a guess by similarity over the same words.
                 val learned = CorrectionLearning.find(input, corrections)
-                val cands = (learned + matched.filter { m -> learned.none { m.start < it.end && it.start < m.end } })
-                    .take(JevConfig.TERM_MAX)
+                // Slim Dictate: a full product name takes precedence over its individual screen tokens.
+                // Keep learned/custom spellings first. A partial name must never expand to a longer one.
+                val contextual = if (termRepair && topic.isNotEmpty()) {
+                    ConversationContext.candidates(input, topic).filter { it.term !in screenVocabulary && it.term !in vocabulary }
+                } else emptyList()
+                val cands = mutableListOf<TermRepair.Candidate>()
+                for (c in learned + matched.filter { it.term in vocabulary } + overlaps + contextual + matched) {
+                    if (cands.size == JevConfig.TERM_MAX) break
+                    if (c !in overlaps && !c.learned && c.term !in vocabulary &&
+                        MeaningCheck.changedNumber(c.heard, c.term)) continue
+                    if (cands.none { c.start < it.end && it.start < c.end }) cands.add(c)
+                }
+                val bundled = matched.isEmpty() && learned.isEmpty() && cands.isNotEmpty()
                 if (matching) log.append("screen=${screenVocabulary.size} ")
                 if (matching || learned.isNotEmpty()) log.append("cands=${cands.size} learned=${learned.size} ")
                 val timeCands = if (times) ClockTimes.find(input) else emptyList()
 
-                val termsCall = if (cands.isEmpty()) null else async { attempt { askTerms(input, cands, timeout()) } }
-                val flagsCall = async { attempt { ask(input, timeCands, timeout()) } }
+                val termsCall = if (cands.isEmpty() || bundled) null else async { attempt { askTerms(input, cands, timeout()) } }
+                val flagsCall = async {
+                    attempt { ask(input, timeCands, timeout(), if (bundled) cands else emptyList()) }
+                }
                 // Asked ahead only when it is very likely to be needed, since it is a question for every word.
                 val deleteCall = if (hybrid && looksDisfluent(input)) {
                     async { attempt { deleteFillers(input, timeout()) } }
@@ -68,10 +83,15 @@ class JevGate(
                 }
 
                 var accepted = emptyList<TermRepair.Candidate>()
-                termsCall?.await()?.onSuccess { found ->
-                    accepted = cands.filterIndexed { i, _ -> (found["t$i"] ?: 0.0) >= JevConfig.TERM_THRESHOLD }
+                val termAnswers = if (bundled) flagsCall.await() else termsCall?.await()
+                termAnswers?.onSuccess { found ->
+                    accepted = cands.filterIndexed { i, candidate ->
+                        val p = found["t$i"] ?: return@filterIndexed false
+                        // A reading match asks about intentional deviation. Missing/uncertain answers keep speech.
+                        if (candidate in overlaps) p <= ScreenOverlap.MAX_DEVIATION else p >= JevConfig.TERM_THRESHOLD
+                    }
                     val screenOnly = screenVocabulary.toSet() - vocabulary.toSet()
-                    accepted.filter { it.term in screenOnly && ScreenVocabulary.isNameLike(it.term) }.forEach { fromScreen.add(it.term) }
+                    accepted.filter { it !in overlaps && it.term in screenOnly && ScreenVocabulary.isNameLike(it.term) }.forEach { fromScreen.add(it.term) }
                     log.append("terms=${accepted.size}/${cands.size} ")
                     // Numbers only, never the words: similarity / Jev probability / source (C custom, S screen).
                     log.append(
@@ -121,7 +141,7 @@ class JevGate(
 
                 // The flags were answered for the text as spoken. A corrected name, a time now in digits or removed
                 // fillers can leave nothing for the LLM to do. A restatement goes to the LLM whatever the answer.
-                if (text != input && hits.isNotEmpty() && "restated" !in hits && left() > 600) {
+                if (!bundled && text != input && hits.isNotEmpty() && "restated" !in hits && left() > 600) {
                     val current = text
                     attempt { ask(current, emptyList(), timeout()) }.onSuccess { after ->
                         after.remove("new_sentence")
@@ -160,21 +180,40 @@ class JevGate(
         return words.any { it in JevConfig.FILLERS } || words.zipWithNext().any { (a, b) -> a.isNotEmpty() && a == b }
     }
 
+    private fun topicState(): Map<String, Any> =
+        if (topic.isEmpty()) emptyMap() else mapOf("topic_terms" to topic)
+
+    private fun termQuestions(cands: List<TermRepair.Candidate>): Map<String, JevQuestion> {
+        val questions = TermRepair.questions(cands, onScreen = screenVocabulary.toSet() - vocabulary.toSet())
+        if (topic.isEmpty() && overlaps.isEmpty()) return questions
+        return cands.mapIndexed { i, candidate ->
+            val key = "t$i"
+            val q = questions.getValue(key)
+            val named = candidate.term in topic && ' ' in candidate.term && !candidate.learned && candidate.term !in vocabulary
+            key to when {
+                candidate in overlaps -> ScreenOverlap.question(candidate)
+                named -> ConversationContext.question(candidate)
+                else -> JevQuestion(q.instructions + " " + ConversationContext.GUIDANCE, q.yes, q.no)
+            }
+        }.toMap()
+    }
+
     private suspend fun askTerms(text: String, cands: List<TermRepair.Candidate>, timeoutMs: Long): Map<String, Double> =
         client.decide(
-            mapOf("transcript" to text, "known_terms" to (vocabulary + cands.map { it.term }).distinct()),
-            TermRepair.questions(cands, onScreen = screenVocabulary.toSet() - vocabulary.toSet()),
+            mapOf("transcript" to text, "known_terms" to (vocabulary + cands.map { it.term }).distinct()) + topicState(),
+            termQuestions(cands),
             timeoutMs,
         ).probs
 
-    private suspend fun ask(text: String, timeCands: List<ClockTimes.Candidate>, timeoutMs: Long): MutableMap<String, Double> {
+    private suspend fun ask(text: String, timeCands: List<ClockTimes.Candidate>, timeoutMs: Long, bundled: List<TermRepair.Candidate> = emptyList()): MutableMap<String, Double> {
         val qs = LinkedHashMap<String, JevQuestion>()
         for ((name, t) in JevConfig.QUESTIONS) {
             if (name == "new_sentence" && !hybrid) continue
             qs[name] = JevQuestion("${JevConfig.CONTEXT} ${t.first}", t.second, t.third)
         }
         qs.putAll(ClockTimes.questions(timeCands))
-        return LinkedHashMap(client.decide(mapOf("transcript" to text), qs, timeoutMs).probs)
+        if (bundled.isNotEmpty()) qs.putAll(termQuestions(bundled))
+        return LinkedHashMap(client.decide(mapOf("transcript" to text) + topicState(), qs, timeoutMs).probs)
     }
 
     private fun norm(w: String) = w.replace(Regex("[^\\p{L}\\p{N}_]+"), "").lowercase()

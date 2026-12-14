@@ -6,6 +6,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import dev.patrickgold.florisboard.app.FlorisPreferenceModel
 import dev.patrickgold.florisboard.dictate.customWordList
@@ -50,8 +52,35 @@ object DictateJev {
         return checked.result
     }
 
-    /** Runs the Jev steps on [text]; null when Jev is off or there is no key (the LLM chain then runs as before). */
-    suspend fun gate(prefs: FlorisPreferenceModel, text: String): JevGate.Outcome? {
+    private val conversation = ConversationContext { android.os.SystemClock.elapsedRealtime() }
+    fun forgetContext() = conversation.clear()
+    fun remember(editor: String, text: String) {
+        if (editor.substringBefore('/') == DictateAccessibilityService.foregroundPackage.value) {
+            conversation.remember(editor, text)
+            screenReads.launch(Dispatchers.Default) {
+                delay(ConversationContext.TTL_MS)
+                conversation.expire()
+            }
+        }
+    }
+
+    private class Vocabulary(val editor: String?, val words: List<String>, val hints: List<String>, val overlaps: List<TermRepair.Candidate>)
+
+    private fun readVocabulary(contextual: Boolean, custom: List<String>, text: String): Vocabulary? {
+        val (editor, lines) = if (contextual) {
+            DictateAccessibilityService.conversationScreen() ?: return null
+        } else null to DictateAccessibilityService.visibleTexts()
+        val words = ScreenVocabulary.extract(lines, exclude = custom)
+        val hints = if (editor != null) conversation.hints(editor, lines, text) else emptyList()
+        val overlaps = if (editor != null) ScreenOverlap.find(text, lines) else emptyList()
+        val ranked = (overlaps.map { it.term } + hints).distinct().take(6)
+        return Vocabulary(editor, words, ranked, overlaps)
+    }
+
+    /** Runs the Jev steps on [text]; null when Jev is off or there is no key. */
+    suspend fun gate(
+        prefs: FlorisPreferenceModel, text: String, allowContext: Boolean, onContext: (String, List<String>) -> Unit,
+    ): JevGate.Outcome? {
         if (!prefs.dictate.jevEnabled.get()) return null
         val key = apiKey(prefs)
         if (key.isBlank()) {
@@ -62,16 +91,19 @@ object DictateJev {
         Log.i(TAG, "gate start ahead=${RequestMemo.isAhead()}")
         val custom = customWordList(prefs)
         var screen = emptyList<String>()
+        var hints = emptyList<String>()
+        var overlaps = emptyList<TermRepair.Candidate>()
+        val contextual = allowContext && prefs.dictate.jevConversation.get()
         if (prefs.dictate.jevTermRepair.get() && prefs.dictate.jevScreenVocab.get()) {
-            val read = screenReads.async {
-                runCatching { ScreenVocabulary.extract(DictateAccessibilityService.visibleTexts(), exclude = custom) }
-                    .getOrDefault(emptyList())
-            }
+            val read = screenReads.async { runCatching { readVocabulary(contextual, custom, text) }.getOrNull() }
             try {
-                screen = withTimeoutOrNull(350L) { read.await() } ?: run {
-                    Log.w(TAG, "screen read timed out")
-                    emptyList()
-                }
+                val result = withTimeoutOrNull(350L) { read.await() }
+                if (result != null) {
+                    screen = result.words
+                    hints = result.hints
+                    overlaps = result.overlaps
+                    result.editor?.let { onContext(it, hints) }
+                } else Log.w(TAG, "screen read unavailable or timed out")
             } finally {
                 read.cancel()
             }
@@ -83,6 +115,8 @@ object DictateJev {
             times = prefs.dictate.jevTimes.get(),
             vocabulary = custom,
             screenVocabulary = screen,
+            topic = hints,
+            overlaps = overlaps,
             corrections = if (prefs.dictate.jevLearnCorrections.get()) {
                 CorrectionLearning.parse(prefs.dictate.jevCorrections.get())
             } else {
@@ -95,7 +129,7 @@ object DictateJev {
         // Never the text itself: step counts, flags, sizes and timing only.
         Log.i(
             TAG,
-            "gate ahead=$ahead ms=${(System.nanoTime() - t0) / 1_000_000} needsLlm=${out.needsLlm} changed=${out.text != text} " +
+            "gate ahead=$ahead ms=${(System.nanoTime() - t0) / 1_000_000} hints=${hints.size} overlaps=${overlaps.size} needsLlm=${out.needsLlm} changed=${out.text != text} " +
                 "chars=${text.length}->${out.text.length} ${out.log}",
         )
         return out

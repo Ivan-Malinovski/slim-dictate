@@ -389,6 +389,7 @@ class DictateAccessibilityService : AccessibilityService() {
         // lookup, a focused-node fetch is IPC.
         val pkg = currentAppPackage()
         if (!pkg.isNullOrEmpty() && pkg != packageName && _foregroundPackage.value != pkg) {
+            dev.patrickgold.florisboard.dictate.jev.DictateJev.forgetContext()
             _foregroundPackage.value = pkg
             flogDebug { "foreground app = $pkg" }
         }
@@ -1211,13 +1212,14 @@ class DictateAccessibilityService : AccessibilityService() {
      * the walk is capped in nodes and time so a huge screen cannot stall a dictation. Callers must be off
      * the main thread, like every other accessibility round trip here.
      */
-    private fun visibleTextsNow(): List<String> {
+    private fun visibleTextsNow(onlyWindow: Int? = null): List<String> {
         val out = ArrayList<String>()
         val deadline = SystemClock.elapsedRealtime() + SCREEN_READ_BUDGET_MS
         val wins = runCatching { windows }.getOrNull().orEmpty()
         for (w in wins) {
             if (SystemClock.elapsedRealtime() >= deadline) break
             if (w.type != AccessibilityWindowInfo.TYPE_APPLICATION) continue
+            if (onlyWindow != null && w.id != onlyWindow) continue
             val root = runCatching { w.root }.getOrNull() ?: continue
             if (root.packageName == packageName) continue
             val queue = ArrayDeque<AccessibilityNodeInfo>()
@@ -1679,6 +1681,15 @@ class DictateAccessibilityService : AccessibilityService() {
         fun hasInputNode(): Boolean = instance?.dictationTarget() != null
 
         /** Visible on-screen text for the name vocabulary; empty when the service is unavailable. Off the main thread. */
+        // Slim Dictate: opt-in context is isolated to the active, non-password editor's window.
+        fun conversationScreen(): Pair<String, List<String>>? {
+            val service = instance ?: return null
+            val node = service.dictationTarget() ?: return null
+            val pkg = node.packageName?.toString() ?: return null
+            if (node.isPassword || pkg == service.packageName || pkg != foregroundPackage.value || node.windowId < 0) return null
+            return "$pkg/${node.windowId}" to service.visibleTextsNow(node.windowId)
+        }
+
         fun visibleTexts(): List<String> = instance?.visibleTextsNow() ?: emptyList()
 
         /** Whether the focused field is a password field; false when the service is unavailable. */

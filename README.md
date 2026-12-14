@@ -41,7 +41,7 @@ Dictate Keyboard.
 ### Added or changed
 
 - A [text cleanup](#text-cleanup) step that uses a language model only when it is necessary
-- Correction of names that the transcription gets wrong
+- Correction of misheard words and names, with optional [conversation context](#conversation-context)
 - Optional: [learning from your corrections](#learn-from-your-corrections)
 - Optional: [cleanup while you talk](#clean-while-you-talk), so that the text is ready sooner
 - Clock times and numbers as digits
@@ -54,6 +54,8 @@ Dictate Keyboard.
 - New app screens, with a wide layout for unfolded foldables
 
 ## Install
+
+See the [changelog](CHANGELOG.md) for recent changes and update instructions.
 
 You need Android 8.0 or later on an `arm64` device.
 
@@ -212,6 +214,26 @@ name or identifier add it to your custom words. Ordinary screen words stay out o
 The screen read has a short time limit, so it can miss some text. It does not read password fields, text that you
 cannot see or the screens of Slim Dictate. To turn off these functions, open **Settings** and tap **Smart cleanup**.
 
+### Conversation context
+
+This option is off by default. In **Settings → Smart cleanup**, turn on **Words and names**, **Use words on screen**
+and **Conversation context**. It needs Jev and a focused text field that the accessibility service can read.
+
+Slim Dictate looks for names such as “Fluid Speech Pro” and recurring words in the current window. It also
+remembers up to 24 terms from successful dictations in that window for three minutes. Switching apps clears
+this memory. Two chats in one app can share a window, so they can share hints too.
+
+The phone recognises names containing short model numbers, such as “Fold 8” and “Qwen 3.7 Flash”.
+When you read aloud, it also compares surrounding words on the phone. A split name can match a single
+written word. To suggest a different product number or a different name, it looks for two separate long
+matches within one visible passage. Jev checks for intentional differences. This is a guess, so check
+names and numbers before sending.
+
+When a term resembles something you said, Slim Dictate can include up to six terms, including related terms
+you didn't say, in existing OpenRouter checks and the built-in Jev fix-up prompt. This may include private
+names. The feature keeps no separate history and sends no screenshots, whole previous messages or audio.
+With **Clean while you talk**, hints may be sent during pauses. Speech recognition itself is unchanged.
+
 ### Learn from your corrections
 
 This function is off. To turn it on, open **Settings**, tap **Smart cleanup** and turn on
@@ -337,6 +359,7 @@ Slim Dictate adds no server, no analytics and no crash reports.
 | Transcript, when the language model runs | To your rewording provider |
 | Transcript, when Jev is on and has a key | To OpenRouter |
 | Word and name matches | To OpenRouter: all your custom words, and matching words and names from the screen |
+| Conversation context (optional) | Up to six topic terms from the current window and recent dictations go to OpenRouter |
 | Other text that the spelling check reads | It stays on the phone |
 | With "Learn from your corrections" on: a sentence that you corrected, before and after the change | To OpenRouter. Your saved corrections stay on the phone and are sent only when the word comes again. |
 | With "Clean while you talk" on: the text so far, and the matches above, at each pause | To the same services as at the end of a dictation, but while you record. They are sent also if you cancel the dictation later. |

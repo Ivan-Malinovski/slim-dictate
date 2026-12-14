@@ -80,6 +80,7 @@ fun DictateJevScreen() {
         val enabled by prefs.dictate.jevEnabled.collectAsState()
         val fillers by prefs.dictate.jevHybrid.collectAsState()
         val names by prefs.dictate.jevTermRepair.collectAsState()
+        val conversation by prefs.dictate.jevConversation.collectAsState()
         val screen by prefs.dictate.jevScreenVocab.collectAsState()
         val learn by prefs.dictate.jevLearnWords.collectAsState()
         val corrections by prefs.dictate.jevLearnCorrections.collectAsState()
@@ -120,10 +121,21 @@ fun DictateJevScreen() {
                     )
                     SlimSwitchRow(
                         "Use words on screen",
-                        summary = "Only matching words and names from your screen are sent to OpenRouter.",
+                        summary = "Checks matching words and names with OpenRouter.",
                         checked = screen,
                         enabled = enabled && names,
                         onCheckedChange = { set(prefs.dictate.jevScreenVocab, it) },
+                    )
+                    SlimSwitchRow(
+                        "Conversation context",
+                        summary = "Send up to six topic terms from this window and recent dictations to OpenRouter. " +
+                            "Terms stay in memory for three minutes and may carry across chats in the same window.",
+                        checked = conversation,
+                        enabled = enabled && names && screen,
+                        onCheckedChange = {
+                            if (!it) DictateJev.forgetContext()
+                            set(prefs.dictate.jevConversation, it)
+                        },
                     )
                     SlimSwitchRow(
                         "Learn new names",

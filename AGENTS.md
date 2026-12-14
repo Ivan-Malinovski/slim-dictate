@@ -17,8 +17,9 @@ A fork of `DevEmperor/DictateKeyboard` (Apache-2.0, itself a FlorisBoard fork) t
 
 See the README. Release signing reads the untracked `keystore.properties`. Unit tests run on a desktop JVM.
 
-Version (`gradle.properties`): the name is `<upstream>-slim.N` and the code is `<upstream code> * 100 + N`, so
-it keeps rising across upstream merges. Release tags are `v<name>`.
+Version (`gradle.properties`): use `<upstream>-slim.N` and tag `v<name>`. Use the higher of
+`<upstream code> * 100 + N` and the last published Android version code plus one. The replacement
+6.5.0-slim.4 APK uses 14305, so the next build needs at least 14306.
 
 ## Layout of the additions
 
@@ -93,6 +94,15 @@ it keeps rising across upstream merges. Release tags are `v<name>`.
   `RequestMemo.isAhead()`** (UI state, notices, learning, statistics). `endCleanAhead` clears the memo at a new
   session, cancel, interrupt and after the finalize. Cleaning sentence by sentence was tested and rejected: it broke
   self-corrections across sentences and some numbers, and was often no faster.
+- `ConversationContext` (off by default) extracts short phrases and caches up to 24 recent terms for three
+  minutes per active editor window. Only successful final output updates it. Context-only candidates share
+  the flag request. Never log hints, persist the cache or include hints in custom prompts. Test with
+  `ConversationContextTest` (optional synthetic live comparison with `SLIM_CONTEXT_TEST_KEY`).
+- `ScreenOverlap` compares spoken words with one visible passage at a time. Only candidate terms go to Jev,
+  never the adjacent screen words. Overlap questions ask whether a difference is deliberate, so a **low**
+  probability supports correction. Missing answers preserve speech. `MeaningCheck` guards the built-in prompt
+  against losing an explicit reversal or changing model numbers. `ScreenOverlapTest` includes a synthetic live
+  example when `SLIM_CONTEXT_TEST_KEY` is set.
 - `JevLearning`: a name corrected from the screen three times becomes a custom word. The log never says which.
 - Learning from hand corrections (off by default, floating button only): `CorrectionWatch` (no Android) finds small
   swaps in the field's text, `CorrectionLearning` asks Jev whether each fixed a mishearing, stores

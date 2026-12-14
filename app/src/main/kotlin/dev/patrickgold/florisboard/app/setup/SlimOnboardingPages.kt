@@ -535,8 +535,8 @@ internal fun AccessibilityPage(nav: SlimNav) {
         PointRow(
             Icons.Default.Visibility,
             "It reads the focused field to place the text. With text cleanup on, it also reads the visible " +
-                "screen to check spelling. Only matching words and names from the screen are sent to " +
-                "OpenRouter, and you can turn this off.",
+                "screen to check spelling. OpenRouter gets matching words and names, plus up to six topic " +
+                "terms if you turn on Conversation context. You can switch these features off.",
         )
         if (!running) {
             Note("In the list, open Installed apps or Downloaded apps, choose Slim Dictate and turn it on.")

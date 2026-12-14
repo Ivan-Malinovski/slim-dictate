@@ -42,6 +42,8 @@ Dictate Keyboard.
 
 - A [text cleanup](#text-cleanup) step that uses a language model only when it is necessary
 - Correction of names that the transcription gets wrong
+- Optional: [learning from your corrections](#learn-from-your-corrections)
+- Optional: [cleanup while you talk](#clean-while-you-talk), so that the text is ready sooner
 - Clock times and numbers as digits
 - The spoken commands "cancel" and "submit"
 - A text style for each app that you select
@@ -99,7 +101,8 @@ We recommend that you turn on the service, also if you dictate only from a keybo
 | The floating pill can put text into the selected text field | There is no floating pill |
 | Slim Dictate puts SwiftKey dictations into the text field | Many apps lose the text |
 | The SwiftKey voice card shows above chat bubbles, for example Messenger bubbles | The card can be behind the bubbles |
-| With an OpenRouter key, names on the screen help to correct names | Only your custom words help |
+| With an OpenRouter key, words and names on the screen help correct misheard speech | Only your custom words help |
+| Slim Dictate can [learn from your corrections](#learn-from-your-corrections), if you turn that on | It cannot |
 
 To turn on the service:
 
@@ -155,6 +158,11 @@ the end:
 
 You can change these words or turn them off. They work without an API key.
 
+Sometimes the word is part of your sentence, as in "Tell them that I had to cancel". If Jev is on and has a key, and
+the word follows other words in the same sentence, Slim Dictate asks Jev. If Jev decides that it is not a command, the
+word stays in the text. A word that stands alone, or that follows a full stop, a question mark or an exclamation mark,
+is always a command. Without Jev, or if Jev does not answer, the word is a command.
+
 The Jev steps below need an OpenRouter API key. Without this key, Slim Dictate does not do them.
 
 ### Sign in with OpenRouter
@@ -177,27 +185,80 @@ to a yes/no question is "yes". Slim Dictate uses an alpha interface for Jev, whi
 
 Slim Dictate uses Jev to do these tasks:
 
-- Decide if a word must change to a similar name.
+- Check whether a similar word or name fits the sentence.
 - Decide if a number is a clock time, and write it in the 24-hour format. If the sentence does not show morning or
   afternoon, Slim Dictate uses the afternoon.
 - Remove filler words and repeated words. This step can only delete words.
 - Set the first letter to upper case or lower case.
 - Decide if the language model is necessary.
+- Decide if "cancel" or "submit" at the end of a sentence is a command.
+- Decide if a change that you made to a dictation corrected a mistake, if you turned that on.
 
-### Names on the screen
+Slim Dictate sends the requests that do not depend on each other at the same time, so that you wait less.
 
-When a dictation ends, the accessibility service reads the visible text on the screen one time. The phone then does
-these steps:
+### Words and names on the screen
 
-1. It finds the words that look like names.
-2. It compares them with the words in your transcript, by spelling and by sound.
+When a dictation ends, the accessibility service reads the visible text on the screen one time. With
+[Clean while you talk](#clean-while-you-talk) on, it also reads the screen at each pause. The phone then does these
+steps:
+
+1. It keeps up to 150 names and identifiers and 150 ordinary words, each 4 to 32 characters long.
+2. It compares spelling and sound on the phone. Ordinary words need a closer match and can only replace a single word.
 3. If two words are similar, Jev decides if Slim Dictate must replace the word.
 
-Slim Dictate does the same with your custom words. If it uses the same name from the screen three times, it adds the
-name to your custom words.
+Slim Dictate does the same with your custom words. With **Learn new names** on, three accepted fixes for the same
+name or identifier add it to your custom words. Ordinary screen words stay out of automatic learning.
 
 The screen read has a short time limit, so it can miss some text. It does not read password fields, text that you
 cannot see or the screens of Slim Dictate. To turn off these functions, open **Settings** and tap **Smart cleanup**.
+
+### Learn from your corrections
+
+This function is off. To turn it on, open **Settings**, tap **Smart cleanup** and turn on
+**Learn from your corrections**. It works with the floating pill and needs the accessibility service and an OpenRouter
+key.
+
+1. The pill puts a dictation into a text field.
+2. For one minute, Slim Dictate follows the changes to that field. It stops sooner if you send the message or if Slim
+   Dictate writes new text.
+3. It keeps only small changes: one to three words that you replaced with words that look or sound almost the same.
+4. Jev decides if you corrected a mistake of the transcription, or if you changed what you wanted to say.
+5. After the same correction two times, Slim Dictate remembers it.
+6. When the word comes again, Jev decides from the sentence if Slim Dictate must replace it.
+
+The **Dictionary** screen shows the corrections under **From your corrections**. You can remove them there. If you
+change a replaced word back, Slim Dictate also removes the correction.
+
+Some apps report text changes late or not at all. In these apps, Slim Dictate learns nothing.
+
+### Clean while you talk
+
+This function is off. To turn it on, open **Settings**, tap **Smart cleanup** and turn on
+**Clean while you talk**. It needs live text and an OpenRouter key. It does not work with Whisper or with other speech
+models that give no text before you stop.
+
+1. When you pause, Slim Dictate sends the text so far to the cleanup steps.
+2. It does not show or type the result.
+3. If you tap stop and you said nothing more, Slim Dictate uses the answers that it already has.
+4. If you said more, it cleans the full text again.
+
+Each time, the cleanup steps get the full text, as they do when this function is off. Thus the models can still
+correct a sentence that you change later.
+
+The wait gets shorter only if there is a short time between your last word and your tap on stop. We tested this in
+November 2026 with made-up dictations that needed the language model:
+
+| Time between the last word and stop | Mean wait after stop, off | Mean wait after stop, on |
+|---|---|---|
+| 1 second | 1.1 seconds | 0.8 seconds |
+| 1.5 seconds | 1.1 seconds | 0.3 seconds |
+| 2.5 seconds | 1.1 seconds | Less than 0.1 seconds |
+
+The test measured only the cleanup. It did not include the speech model. If you tap stop less than 0.7 seconds after
+the last word, there is no difference.
+
+This function costs more, because each pause can send requests. In the test, with a pause after each sentence, it used
+2.5 times as many language model requests and approximately 3 times the Jev cost.
 
 ### Language model
 
@@ -211,8 +272,14 @@ The language model gets the transcript if Jev finds one of these problems:
 - A number in words
 
 The "Jev fix-up" prompt tells the model to correct these problems. It also tells the model not to rewrite, summarize,
-translate or add text. Slim Dictate discards an answer that is less than half or more than 1.5 times as long as the
-input. If the model fails, you get the text from the Jev step.
+translate or add text. Slim Dictate discards an answer that is more than 1.5 times as long as the input. It also
+discards an answer that is less than half as long, with two exceptions. In both, the answer must use your words. It
+can also contain digits and short units, such as "km".
+
+- Only numbers and filler words are gone, as in "three hundred and twenty" that becomes "320".
+- Jev heard that you corrected yourself or said something again, and the input has 200 characters or less.
+
+If Slim Dictate discards an answer, or if the model fails, you get the text from the Jev step.
 
 | Condition | Result |
 |---|---|
@@ -249,14 +316,15 @@ The app contains no API key.
 | Rewording | OpenRouter with `qwen/qwen3.7-flash`, reasoning off. It needs your key. |
 | Automatic prompt | "Jev fix-up", for Danish and English |
 | Jev and name correction | On. They need your key. |
+| Learn from your corrections | Off |
+| Clean while you talk | Off |
 | Clock times | Afternoon if the time is not clear. "Half past four" becomes 16:30. |
 | Spoken commands | "cancel" and "submit" |
 | Live text | On. It works with Parakeet and streaming on-device models and with cloud realtime providers, but not with Whisper. |
 | Custom words and replacements | Empty |
 | Messenger text style (an example) | Off |
 
-For other languages, change the "Jev fix-up" prompt. The clock time function knows Danish and English. The name check
-expects technical words. See [`dictate/jev/`](app/src/main/kotlin/dev/patrickgold/florisboard/dictate/jev).
+For other languages, change the "Jev fix-up" prompt. The clock time function knows Danish and English. See [`dictate/jev/`](app/src/main/kotlin/dev/patrickgold/florisboard/dictate/jev).
 
 ## Privacy
 
@@ -268,11 +336,15 @@ Slim Dictate adds no server, no analytics and no crash reports.
 | Custom words | To your transcription provider with the audio, to help with spelling |
 | Transcript, when the language model runs | To your rewording provider |
 | Transcript, when Jev is on and has a key | To OpenRouter |
-| Names, when a word is similar to a name | To OpenRouter: all your custom words, and the similar names from the screen |
-| Other text that the name check reads | It stays on the phone |
+| Word and name matches | To OpenRouter: all your custom words, and matching words and names from the screen |
+| Other text that the spelling check reads | It stays on the phone |
+| With "Learn from your corrections" on: a sentence that you corrected, before and after the change | To OpenRouter. Your saved corrections stay on the phone and are sent only when the word comes again. |
+| With "Clean while you talk" on: the text so far, and the matches above, at each pause | To the same services as at the end of a dictation, but while you record. They are sent also if you cancel the dictation later. |
 | History and settings | They stay on the phone, but see Android backup below |
 
 - The accessibility service reads the text field that you dictate into. It also reads which app is in front.
+- With "Learn from your corrections" on, the service also follows that field for up to one minute after a dictation.
+  The text stays in memory for that time only. It does not follow password fields.
 - A name that Slim Dictate learns from the screen becomes a custom word. It then goes where your custom words go.
 - A keyboard or app that asks for voice input gets the final text.
 - Android backup and device transfer include the settings and the API keys, but not the history. The Android cloud

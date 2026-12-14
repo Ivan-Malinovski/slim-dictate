@@ -80,6 +80,24 @@ class AppStylesTest {
         assertEquals(true, s.wantsTone)
     }
 
+    @Test fun aSavedReadyMadeToneFromBeforeIsUpgraded() {
+        val saved = AppStyles(
+            listOf(
+                AppStyle("chat", packages = listOf("a.b"), tone = AppStyles.CHAT_TONE_V1, sentencesOnLines = true),
+                AppStyle("edited", tone = AppStyles.CHAT_TONE_V1 + " Use Danish spelling."),
+                AppStyle("own", tone = "Like a pirate", enabled = false),
+            ),
+        )
+        val read = AppStyles.Serializer.deserialize(AppStyles.Serializer.serialize(saved))
+        assertEquals(listOf(saved.items[0].copy(tone = AppStyles.CHAT_TONE)) + saved.items.drop(1), read.items)
+    }
+
+    @Test fun aSavedWithdrawnToneIsDropped() {
+        val saved = AppStyles(listOf(AppStyle("chat", tone = AppStyles.SHORT_TONE_V1, sentencesOnLines = true)))
+        val read = AppStyles.Serializer.deserialize(AppStyles.Serializer.serialize(saved))
+        assertEquals(listOf(saved.items[0].copy(tone = "")), read.items)
+    }
+
     @Test fun aStyleWithNeitherToneNorLayoutIsEmpty() {
         assertTrue(AppStyle("x", packages = listOf("a")).isEmpty)
         assertTrue(AppStyle("x", tone = "  ").isEmpty)

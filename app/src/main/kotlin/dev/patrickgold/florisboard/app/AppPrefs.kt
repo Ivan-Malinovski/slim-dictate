@@ -1116,6 +1116,13 @@ abstract class FlorisPreferenceModel : PreferenceModel() {
         // without the screen from then on. The tally is "term<TAB>count" lines.
         val jevLearnWords = boolean(key = "dictate__jev_learn_words", default = true)
         val jevLearnCounts = string(key = "dictate__jev_learn_counts", default = "")
+        // Watch the field after a floating-button dictation and remember the mishearings the user fixes by hand.
+        // Off unless asked for. The fixes are "heard<TAB>meant<TAB>count" lines.
+        val jevLearnCorrections = boolean(key = "dictate__jev_learn_corrections", default = false)
+        val jevCorrections = string(key = "dictate__jev_corrections", default = "")
+        // Send the cleanup requests at each pause of a live-text recording, so that the answers are ready at
+        // stop. Off unless asked for: text goes out while recording, also from a dictation that is cancelled.
+        val jevCleanAhead = boolean(key = "dictate__jev_clean_ahead", default = false)
         // Blank: the OpenRouter account's key.
         val jevApiKey = string(key = "dictate__jev_api_key", default = "")
         val cancelWordEnabled = boolean(key = "dictate__cancel_word_enabled", default = true)

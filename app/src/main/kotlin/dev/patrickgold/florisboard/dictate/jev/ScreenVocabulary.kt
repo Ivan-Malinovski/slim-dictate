@@ -1,19 +1,10 @@
 package dev.patrickgold.florisboard.dictate.jev
 
-/**
- * Turns the visible text of the screen into extra vocabulary for the misheard-name fix: names and
- * identifiers (Nextcloud, Kubernetes, docker-compose, example.com), not ordinary words. Runs on the phone;
- * the screen text never leaves it.
- */
+// Slim Dictate: keep separate limits so common words cannot displace names and identifiers.
 object ScreenVocabulary {
     private val tokenRe = Regex("[\\p{L}\\p{N}][\\p{L}\\p{N}'’._-]*")
 
-    /**
-     * Name-like tokens of [texts], most frequent first. A capitalised word is dropped when the same word also
-     * appears in lower case on the screen ("Please" / "please": an ordinary word that began a sentence);
-     * identifiers with symbols, digits or inner capitals are always kept;
-     * words already in [exclude] (the custom words) are dropped too.
-     */
+    /** Most frequent first within each group. Only close matches leave the phone. */
     fun extract(texts: List<String>, exclude: Collection<String> = emptyList(), max: Int = 150): List<String> {
         val counts = LinkedHashMap<String, Int>()
         val lowerSeen = HashSet<String>()
@@ -26,16 +17,17 @@ object ScreenVocabulary {
             }
         }
         val excluded = exclude.map { it.lowercase() }.toSet()
-        return counts.entries
-            .filter { (tok, _) -> isNameLike(tok) && !(isPlainCapitalized(tok) && tok.lowercase() in lowerSeen) && tok.lowercase() !in excluded }
+        val (names, words) = counts.entries
+            .filter { (tok, _) -> tok.lowercase() !in excluded && !(isPlainCapitalized(tok) && tok.lowercase() in lowerSeen) }
             .sortedByDescending { it.value }
-            .take(max)
             .map { it.key }
+            .partition(::isNameLike)
+        return names.take(max) + words.take(max)
     }
 
     /** "Please", "Messages": a capital and then only lower-case letters, so it may just have begun a sentence. */
     private fun isPlainCapitalized(t: String): Boolean = t[0].isUpperCase() && t.drop(1).all { it.isLowerCase() }
 
-    private fun isNameLike(t: String): Boolean =
-        t[0].isUpperCase() || t.drop(1).any { it.isUpperCase() || it.isDigit() || it in "_-." }
+    internal fun isNameLike(t: String): Boolean = t.isNotEmpty() && (
+        t[0].isUpperCase() || t.drop(1).any { it.isUpperCase() || it.isDigit() || it in "_-." })
 }

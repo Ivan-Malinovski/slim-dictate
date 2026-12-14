@@ -66,13 +66,27 @@ data class AppStyles(
     fun removeAt(index: Int): AppStyles =
         if (index in items.indices) copy(items = items.toMutableList().apply { removeAt(index) }) else this
 
+    /**
+     * A saved ready-made tone from an earlier version gets today's text, and one that was withdrawn is dropped.
+     * A tone the user wrote or changed stays.
+     */
+    private fun upgraded(): AppStyles = copy(
+        items = items.map {
+            when (it.tone.trim()) {
+                CHAT_TONE_V1 -> it.copy(tone = CHAT_TONE)
+                SHORT_TONE_V1 -> it.copy(tone = "")
+                else -> it
+            }
+        },
+    )
+
     object Serializer : PreferenceSerializer<AppStyles> {
         private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
         override fun serialize(value: AppStyles): String = PreferenceJson.encode(json.encodeToString(value))
 
         override fun deserialize(value: String): AppStyles = try {
-            json.decodeFromString(PreferenceJson.decode(value))
+            json.decodeFromString<AppStyles>(PreferenceJson.decode(value)).upgraded()
         } catch (e: Exception) {
             flogError { "Failed to deserialize AppStyles: $e" }
             Empty
@@ -95,8 +109,17 @@ data class AppStyles(
             ),
         )
 
-        const val CHAT_TONE = "Casual chat message, the way a person texts a friend: relaxed and short, " +
+        const val CHAT_TONE = "Casual chat message. Don't rephrase, don't expand contractions, but use " +
+            "punctuation sparingly, and don't make contractions upper case. Keep every word as said, with no slang " +
+            "or text-speak. Always keep question marks."
+
+        /** The first ready-made chat tone. "Relaxed and short" had the model rewrite and cut what was said. */
+        const val CHAT_TONE_V1 = "Casual chat message, the way a person texts a friend: relaxed and short, " +
             "contractions, no stiff or formal wording. Do not add greetings, emojis or anything that was not said."
+
+        /** The withdrawn "Short and direct" tone: it had the model answer "Shall I wait?" with "Wait?". */
+        const val SHORT_TONE_V1 =
+            "As short as it can be while keeping everything that was said. Drop pleasantries and padding."
     }
 }
 

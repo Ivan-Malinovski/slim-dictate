@@ -535,8 +535,8 @@ internal fun AccessibilityPage(nav: SlimNav) {
         PointRow(
             Icons.Default.Visibility,
             "It reads the focused field to place the text. With text cleanup on, it also reads the visible " +
-                "screen once after a dictation, to spell names right. Only a few matching names are sent to " +
-                "the name check, and you can turn this off.",
+                "screen to check spelling. Only matching words and names from the screen are sent to " +
+                "OpenRouter, and you can turn this off.",
         )
         if (!running) {
             Note("In the list, open Installed apps or Downloaded apps, choose Slim Dictate and turn it on.")
@@ -909,7 +909,7 @@ internal fun PreferencesPage(nav: SlimNav) {
         )
         if (hasKey) {
             PrefSwitchRow(
-                "Spell names from the screen",
+                "Use words and names on screen",
                 "Reads the visible text once after a dictation.",
                 screenNames,
                 prefs.dictate.jevScreenVocab,

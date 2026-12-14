@@ -12,6 +12,8 @@ object TermRepair {
         val heard: String,
         val term: String,
         val soundsAlike: Boolean = false,
+        /** A fix the user has made before (see [CorrectionLearning]). */
+        val learned: Boolean = false,
     )
 
     private val nonWord = Regex("[^\\p{L}\\p{N}]+")
@@ -74,11 +76,16 @@ object TermRepair {
     /** Runs of 1-3 words that look like a vocabulary term but are not written exactly as it; best first, no overlaps. */
     fun find(text: String, terms: List<String>, screenTerms: List<String> = emptyList()): List<Candidate> {
         val words = wordRe.findAll(text).map { it.range.first to it.range.last + 1 }.toList()
-        // The custom words win a clash: they are written first, and later entries replace earlier ones.
-        val known = (screenTerms + terms).associateBy { squash(it) }
+        // Slim Dictate: ordinary words never enter the loose name or multi-word matching paths.
+        val (names, ordinary) = screenTerms.partition(ScreenVocabulary::isNameLike)
+        val ordinarySet = ordinary.toHashSet()
+        val byInitial = ordinary.filter { it.length >= 4 }.groupBy { it.first() }
+        val sounds = mutableMapOf<String, String>()
+        // Custom spellings win a clash.
+        val known = (names + terms).associateBy { squash(it) }
         val squashedTerms = terms.map { it to squash(it) }.filter { it.second.length >= 4 }
-        val squashedScreen = screenTerms.map { it to squash(it) }.filter { it.second.length >= 4 }
-        val skeletons = (screenTerms + terms).distinct().map { it to skeleton(it) }.filter { it.second.length >= 3 }
+        val squashedScreen = names.map { it to squash(it) }.filter { it.second.length >= 4 }
+        val skeletons = (names + terms).distinct().map { it to skeleton(it) }.filter { it.second.length >= 3 }
         val found = ArrayList<Candidate>()
         for (i in words.indices) {
             for (n in 1..3) {
@@ -120,29 +127,52 @@ object TermRepair {
                 }
             }
         }
+        // Preserve name/custom matches first. Avoid case changes, inflections and weak sound matches.
+        val contextual = if (ordinary.isEmpty()) emptyList() else words.mapNotNull { (start, end) ->
+            val heard = text.substring(start, end)
+            val key = heard.lowercase()
+            if (key.length < 4 || key in ordinarySet || key in known || !key.all { it.isLetter() }) return@mapNotNull null
+            val options = byInitial[key.first()] ?: return@mapNotNull null
+            val sound = skeleton(key)
+            options.asSequence()
+                .filter { kotlin.math.abs(it.length - key.length) <= 1 && !isInflection(key, it) }
+                .mapNotNull { term ->
+                    val score = ratio(key, term)
+                    val sameSound = sound.length >= 3 && sounds.getOrPut(term) { skeleton(term) } == sound
+                    if (score >= JevConfig.SCREEN_WORD_SIMILARITY ||
+                        (sameSound && score >= JevConfig.SCREEN_WORD_SOUND_SIMILARITY)
+                    ) {
+                        Candidate(score, start, end, heard, term, soundsAlike = sameSound)
+                    } else null
+                }.maxByOrNull { it.similarity }
+        }
         val chosen = ArrayList<Candidate>()
-        for (c in found.sortedByDescending { it.similarity }) {
+        for (c in found.sortedByDescending { it.similarity } + contextual.sortedByDescending { it.similarity }) {
+            if (chosen.size == JevConfig.TERM_MAX) break
             if (chosen.all { c.end <= it.start || c.start >= it.end }) chosen.add(c)
         }
-        return chosen.take(JevConfig.TERM_MAX)
+        return chosen
     }
 
-    /** [onScreen] are the terms that came only from the screen: for those, Jev is told the name is visible. */
     private fun isInflection(a: String, b: String): Boolean = a.startsWith(b) || b.startsWith(a)
 
     fun questions(cands: List<Candidate>, onScreen: Set<String> = emptySet()): Map<String, JevQuestion> =
         cands.mapIndexed { i, c ->
             val visible = if (c.term in onScreen) {
-                " The name \"${c.term}\" is currently visible on the speaker's screen, so it is likely what they are talking about."
+                " The suggested word appears on screen. Visibility alone is weak evidence."
             } else {
                 ""
-            } + if (c.soundsAlike) " The two sound alike when spoken." else ""
+            } + (if (c.soundsAlike) " The two sound alike when spoken." else "") +
+                if (c.learned) {
+                    " The speaker has corrected \"${c.heard}\" to \"${c.term}\" in earlier dictations."
+                } else {
+                    ""
+                }
             "t$i" to JevQuestion(
-                instructions = "${JevConfig.CONTEXT} The speaker is a software developer; \"known_names\" lists names " +
-                    "they often say. Is \"${c.heard}\" in the transcript a mis-transcription of the name " +
-                    "\"${c.term}\", rather than an ordinary word or a different name?$visible",
-                yes = "The words are the speaker's attempt at saying that name; replacing them keeps the meaning.",
-                no = "They are an ordinary word, or something else.",
+                instructions = "${JevConfig.CONTEXT} Is \"${c.heard}\" a mishearing of the word, name or identifier " +
+                    "\"${c.term}\" in this sentence? Keep the original if it already makes sense.$visible",
+                yes = "The proposed spelling fits the speaker's intended meaning and fixes a recognition error.",
+                no = "The original wording fits, the replacement changes the meaning, or the evidence is uncertain.",
             )
         }.toMap()
 

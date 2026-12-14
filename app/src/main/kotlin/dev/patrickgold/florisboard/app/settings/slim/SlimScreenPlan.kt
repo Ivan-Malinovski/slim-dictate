@@ -18,16 +18,11 @@ data class SavedTime(val amount: Double, val unit: String)
 /** The tones offered as ready-made choices. [AsSaid] asks for none, [Own] is anything the user wrote. */
 enum class ToneChoice(val label: String, val tone: String, val example: String) {
     AsSaid("As you say it", "", "Hey, could you send me the file when you get a chance?"),
-    Casual("Casual", AppStyles.CHAT_TONE, "hey, can you send me the file when you get a sec?"),
+    Casual("Casual", AppStyles.CHAT_TONE, "hey, could you send me the file when you get a chance?"),
     Professional(
         "Professional",
         "Clear and polite, complete sentences, no slang. Do not make it longer.",
         "Could you please send me the file when you have a moment?",
-    ),
-    Short(
-        "Short and direct",
-        "As short as it can be while keeping everything that was said. Drop pleasantries and padding.",
-        "Please send me the file.",
     ),
     Own("Your own tone", "", ""),
 }

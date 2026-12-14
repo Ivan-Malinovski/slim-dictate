@@ -84,7 +84,7 @@ class JevLearningTest {
 }
 
 class ScreenVocabularyTest {
-    @Test fun keepsNamesAndIdentifiersOnly() {
+    @Test fun keepsWordsNamesAndIdentifiers() {
         val screen = listOf(
             "Please send the report to Jellyfin before Friday",
             "please check docker-compose and the Kubernetes cluster at example.com",
@@ -94,12 +94,63 @@ class ScreenVocabularyTest {
         assertTrue("Jellyfin" in v); assertTrue("Kubernetes" in v)
         assertTrue("docker-compose" in v); assertTrue("example.com" in v)
         assertFalse("Please" in v)      // also appears as "please": an ordinary word
-        assertFalse("send" in v)        // plain lowercase word
+        assertTrue("send" in v)        // plain lowercase word
         assertFalse("4.30" in v)
     }
 
     @Test fun excludesCustomWords() {
-        assertEquals(listOf("Jellyfin"), ScreenVocabulary.extract(listOf("Jellyfin wrote about Proxmox"), exclude = listOf("proxmox")))
+        assertEquals(listOf("Jellyfin", "wrote", "about"), ScreenVocabulary.extract(listOf("Jellyfin wrote about Proxmox"), exclude = listOf("proxmox")))
+    }
+
+    @Test fun ordinaryMatchesAreStricter() {
+        fun matches(heard: String, term: String) = TermRepair.find(heard, emptyList(), listOf(term))
+        assertEquals("deployment", matches("check the deploymant", "deployment").single().term)
+        assertTrue(matches("baskit", "basket").single().soundsAlike)
+        assertTrue(matches("Basket", "basket").isEmpty())
+        assertTrue(matches("baskets", "basket").isEmpty())
+        assertTrue(matches("butter", "better").single().soundsAlike)
+        assertTrue(matches("butter", "bitterly").isEmpty())
+        assertTrue(matches("jella feen", "jellyfin").isEmpty())
+        assertTrue(matches("deploy ment", "deployment").isEmpty())
+    }
+
+    @Test fun separateLimitsAndCustomPriority() {
+        val screen = ScreenVocabulary.extract(listOf("report report review Jellyfin"), max = 1)
+        assertEquals(listOf("Jellyfin", "report"), screen)
+        assertEquals("Report", TermRepair.find("report", listOf("Report"), screen).single().term)
+    }
+
+    @Test fun soundAlikesRequireContextualApproval() = kotlinx.coroutines.runBlocking {
+        val toast = "Please spread some butter on my toast."
+        val feeling = "I feel much butter today."
+        val client = JevDecider { state, questions, _ ->
+            val probability = when (state["transcript"]) {
+                toast -> 0.07
+                feeling -> 0.95
+                else -> 0.0
+            }
+            JevAnswers(questions.keys.associateWith { if (it == "t0") probability else 0.0 }, null)
+        }
+        val gate = JevGate(client, false, true, false, emptyList(), listOf("better"))
+        assertEquals(toast, gate.run(toast).text)
+        assertEquals("I feel much better today.", gate.run(feeling).text)
+    }
+
+    @Test fun ordinaryMatchesStayOutOfLearning() = kotlinx.coroutines.runBlocking {
+        var checked = false
+        val client = JevDecider { state, questions, _ ->
+            if ("t0" in questions) {
+                checked = true
+                assertFalse(state.toString().contains("unrelated"))
+                assertTrue(questions.getValue("t0").instructions.contains("on screen"))
+            }
+            JevAnswers(questions.keys.associateWith { if (it == "t0") 1.0 else 0.0 }, null)
+        }
+        val result = JevGate(client, false, true, false, emptyList(), listOf("deployment", "unrelated"))
+            .run("check the deploymant")
+        assertTrue(checked)
+        assertEquals("check the deployment", result.text)
+        assertTrue(result.fromScreen.isEmpty())
     }
 
     @Test fun screenNameRepairsMishearing() {

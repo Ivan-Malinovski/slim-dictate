@@ -50,6 +50,7 @@ import dev.patrickgold.florisboard.app.Routes
 import dev.patrickgold.florisboard.app.settings.dictate.MappingEditorDialog
 import dev.patrickgold.florisboard.dictate.data.mappings.DictateMappings
 import dev.patrickgold.florisboard.dictate.data.prompts.CustomWordList
+import dev.patrickgold.florisboard.dictate.jev.CorrectionLearning
 import dev.patrickgold.florisboard.dictate.provider.ProviderRegistry
 import dev.patrickgold.jetpref.datastore.model.collectAsState
 import kotlinx.coroutines.launch
@@ -95,6 +96,8 @@ private fun Words(startAdding: Boolean, onAddStarted: () -> Unit) {
     val screenNamesOn by prefs.dictate.jevScreenVocab.collectAsState()
     val learningOn by prefs.dictate.jevLearnWords.collectAsState()
     val cleanupKey by prefs.dictate.jevApiKey.collectAsState()
+    val rawFixes by prefs.dictate.jevCorrections.collectAsState()
+    val fixes = remember(rawFixes) { CorrectionLearning.parse(rawFixes).asReversed() }
     // The same key choice as DictateJev.apiKey.
     val hasKey = cleanupKey.isNotBlank() || !accounts["openrouter"]?.apiKey.isNullOrBlank()
     val used = SlimScreenPlan.customWordsUsed(
@@ -140,6 +143,13 @@ private fun Words(startAdding: Boolean, onAddStarted: () -> Unit) {
         }
     }
 
+    fun forget(fix: CorrectionLearning.Fix) {
+        scope.launch {
+            val current = CorrectionLearning.parse(prefs.dictate.jevCorrections.get())
+            prefs.dictate.jevCorrections.set(CorrectionLearning.serialize(current.filterNot { it.heard == fix.heard }))
+        }
+    }
+
     SlimColumns(
         start = {
             if (!used) {
@@ -182,22 +192,19 @@ private fun Words(startAdding: Boolean, onAddStarted: () -> Unit) {
                 EmptyList("No words yet. The ones you add show up here.")
             } else {
                 SlimGroup {
-                    words.forEach { word ->
-                        Surface(modifier = Modifier.fillMaxWidth(), shape = SlimRowShape, color = colors.surfaceContainer) {
-                            Row(
-                                modifier = Modifier.heightIn(min = 60.dp).padding(start = 18.dp, end = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(word, modifier = Modifier.weight(1f), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                                IconButton(onClick = { remove(word) }) {
-                                    Icon(
-                                        Icons.Default.Close,
-                                        contentDescription = "Remove $word",
-                                        tint = colors.onSurfaceVariant,
-                                    )
-                                }
-                            }
-                        }
+                    words.forEach { word -> RemovableRow(word, onRemove = { remove(word) }) }
+                }
+            }
+
+            if (fixes.isNotEmpty()) {
+                SlimSectionLabel("From your corrections")
+                SlimGroup {
+                    fixes.forEach { fix ->
+                        RemovableRow(
+                            "${fix.heard} → ${fix.meant}",
+                            summary = if (fix.count < CorrectionLearning.AFTER) "Seen once, not used yet" else null,
+                            onRemove = { forget(fix) },
+                        )
                     }
                 }
             }
@@ -224,6 +231,25 @@ private fun Words(startAdding: Boolean, onAddStarted: () -> Unit) {
             )
         },
     )
+}
+
+@Composable
+private fun RemovableRow(title: String, onRemove: () -> Unit, summary: String? = null) {
+    val colors = MaterialTheme.colorScheme
+    Surface(modifier = Modifier.fillMaxWidth(), shape = SlimRowShape, color = colors.surfaceContainer) {
+        Row(
+            modifier = Modifier.heightIn(min = 60.dp).padding(start = 18.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                if (summary != null) Text(summary, fontSize = 14.sp, color = colors.onSurfaceVariant)
+            }
+            IconButton(onClick = onRemove) {
+                Icon(Icons.Default.Close, contentDescription = "Remove $title", tint = colors.onSurfaceVariant)
+            }
+        }
+    }
 }
 
 @Composable

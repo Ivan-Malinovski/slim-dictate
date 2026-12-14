@@ -13,6 +13,9 @@ object JevConfig {
     const val TERM_SIMILARITY = 0.78
     /** On-screen names are a better bet than a random vocabulary word, so they match more loosely (same first letter). */
     const val SCREEN_SIMILARITY = 0.6
+    // Slim Dictate: ordinary screen words need stronger evidence than names.
+    const val SCREEN_WORD_SIMILARITY = 0.85
+    const val SCREEN_WORD_SOUND_SIMILARITY = 0.75
     const val TERM_THRESHOLD = 0.8
     /** Jev takes all candidates in one batched request, so this can be generous. */
     const val TERM_MAX = 30
@@ -24,6 +27,15 @@ object JevConfig {
     /** Total time all Jev steps may take together; later steps are skipped, earlier results kept. */
     const val BUDGET_MS = 6000L
     const val CALL_TIMEOUT_MS = 3000L
+
+    /** Spoken hesitations. Seeing one, the gate asks about deletions without waiting for the "disfluent" flag. */
+    val FILLERS = setOf("um", "umm", "uh", "uhh", "uhm", "erm", "ehm", "hmm", "øh", "øhh", "øhm")
+
+    /** A hand edit is counted as a fixed mishearing when Jev puts it at this or above. */
+    const val CORRECTION_THRESHOLD = 0.7
+
+    /** A trailing "cancel" or "submit" inside a sentence is obeyed when Jev puts it at this or above. */
+    const val COMMAND_THRESHOLD = 0.5
 
     const val CONTEXT = "This is an automatic speech recognition transcript of dictation."
 

@@ -44,6 +44,7 @@ import dev.patrickgold.florisboard.BuildConfig
 import dev.patrickgold.florisboard.R
 import dev.patrickgold.florisboard.app.FlorisPreferenceStore
 import dev.patrickgold.florisboard.dictate.DictateController
+import dev.patrickgold.florisboard.dictate.jev.CorrectionLearner
 import dev.patrickgold.florisboard.dictate.recognition.RecognitionOverlay
 import dev.patrickgold.florisboard.lib.devtools.flogDebug
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -222,7 +223,10 @@ class DictateAccessibilityService : AccessibilityService() {
             AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED -> scheduleFocusUpdate()
             // The one witness that says what the *user* sees. Deliberately nothing but three field
             // writes — no node fetch, which is what made a per-keystroke event expensive (#222).
-            AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED -> noteTextAdded(event)
+            AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED -> {
+                noteTextAdded(event)
+                noteCorrection(event)
+            }
         }
     }
 
@@ -249,6 +253,18 @@ class DictateAccessibilityService : AccessibilityService() {
         if (event.addedCount <= 0) return
         textAddedAt = SystemClock.uptimeMillis()
         textAddedWindowId = event.windowId
+    }
+
+    /**
+     * Slim Dictate: for a minute after a dictation, when "Learn from your corrections" is on, the text the event
+     * carries goes to [CorrectionLearner]. No node is fetched.
+     */
+    private fun noteCorrection(event: AccessibilityEvent) {
+        if (!CorrectionLearner.watching() || event.isPassword) return
+        CorrectionLearner.onText(
+            source = "${event.packageName}/${event.windowId}/${event.className}",
+            text = event.text.joinToString(""),
+        )
     }
 
     /** Whether a field in [windowId] gained text since [since]; any window when [windowId] is unknown. */
@@ -1200,6 +1216,7 @@ class DictateAccessibilityService : AccessibilityService() {
         val deadline = SystemClock.elapsedRealtime() + SCREEN_READ_BUDGET_MS
         val wins = runCatching { windows }.getOrNull().orEmpty()
         for (w in wins) {
+            if (SystemClock.elapsedRealtime() >= deadline) break
             if (w.type != AccessibilityWindowInfo.TYPE_APPLICATION) continue
             val root = runCatching { w.root }.getOrNull() ?: continue
             if (root.packageName == packageName) continue
@@ -1213,7 +1230,10 @@ class DictateAccessibilityService : AccessibilityService() {
                     node.text?.toString()?.takeIf { it.isNotBlank() }?.let { out.add(it.take(2000)) }
                     node.contentDescription?.toString()?.takeIf { it.isNotBlank() }?.let { out.add(it.take(500)) }
                 }
-                for (i in 0 until node.childCount) runCatching { node.getChild(i) }.getOrNull()?.let { queue.add(it) }
+                for (i in 0 until node.childCount) {
+                    if (SystemClock.elapsedRealtime() >= deadline) break
+                    runCatching { node.getChild(i) }.getOrNull()?.let { queue.add(it) }
+                }
             }
         }
         return out
@@ -1630,8 +1650,18 @@ class DictateAccessibilityService : AccessibilityService() {
          * Inserts [text] into the focused editable field via the running service, returning true on
          * success. Returns false when the service is not running or no editable field is focused.
          */
-        fun injectText(text: String, verify: Boolean = true): Boolean =
-            instance?.commitTextIntoFocused(text, verify) ?: false
+        fun injectText(text: String, verify: Boolean = true): Boolean {
+            // Slim Dictate: what is written from here is not the user's own edit.
+            CorrectionLearner.finish()
+            return instance?.commitTextIntoFocused(text, verify) ?: false
+        }
+
+        /** Slim Dictate: watches the focused field for hand corrections of [dictated]. Off the main thread. */
+        fun watchCorrections(dictated: String) {
+            val service = instance ?: return
+            if (service.focusedFieldIsPasswordNow()) return
+            CorrectionLearner.start(dictated, service.fullTextOfFocused())
+        }
 
         /** The selection in the focused field, or empty when the service is unavailable. */
         fun selectedText(): String = instance?.selectedTextOfFocused() ?: ""
@@ -1667,14 +1697,22 @@ class DictateAccessibilityService : AccessibilityService() {
         fun performEnter(): Boolean = instance?.performEnterOnFocused() ?: false
 
         /** Removes the last inserted [text] from the focused field (undo, #133); false when unavailable. */
-        fun deleteLastText(text: String): Boolean = instance?.deleteLastTextFromFocused(text) ?: false
+        fun deleteLastText(text: String): Boolean {
+            CorrectionLearner.finish()
+            return instance?.deleteLastTextFromFocused(text) ?: false
+        }
 
         /** Real-time overlay preview (#128): throttled live update of the streamed text into the field. */
-        fun setPreview(full: String) { instance?.setPreviewThrottled(full) }
+        fun setPreview(full: String) {
+            CorrectionLearner.finish()
+            instance?.setPreviewThrottled(full)
+        }
 
         /** Replace the live preview with the finished/reworded [finalText] (unthrottled). */
-        fun commitPreviewFinal(finalText: String): Boolean =
-            instance?.commitPreviewFinalOnFocused(finalText) ?: false
+        fun commitPreviewFinal(finalText: String): Boolean {
+            CorrectionLearner.finish()
+            return instance?.commitPreviewFinalOnFocused(finalText) ?: false
+        }
 
         /** Remove the live preview entirely (recording cancelled). */
         fun clearPreview() { instance?.clearPreviewOnFocused() }

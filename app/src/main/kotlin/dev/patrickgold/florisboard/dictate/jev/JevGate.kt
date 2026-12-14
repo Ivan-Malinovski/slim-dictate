@@ -1,25 +1,41 @@
 package dev.patrickgold.florisboard.dictate.jev
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+
 /**
- * Jev in front of the LLM (hybrid mode):
- *  1. term repair (custom words, confirmed by Jev),
- *  2. one Jev call: problem flags, clock times and "is this a new sentence",
- *  3. if "disfluent": Jev deletes fillers/stutters word by word, then re-checks the cleaned text,
- *  4. the LLM is only needed when something other than fillers is still flagged,
- *  5. the first letter is cased from the "new sentence" answer.
+ * Jev in front of the LLM (hybrid mode). Requests that do not depend on each other go out at the same time:
+ *  1. term repair (custom words and the user's own earlier fixes, confirmed by Jev), the problem flags, clock times and "is this a new sentence",
+ *     and filler removal when the text visibly has fillers or doubled words,
+ *  2. the accepted names and times are written in,
+ *  3. if "disfluent": Jev deletes fillers/stutters word by word (asked now, if the answer from 1 does not fit),
+ *  4. if the text has changed and something is still flagged, the flags are asked once more,
+ *  5. the LLM is only needed when something other than fillers is still flagged,
+ *  6. the first letter is cased from the "new sentence" answer.
  * Every step is best effort: an error keeps the text so far, and a failed gate lets the LLM run as it did
  * before (see [Outcome.needsLlm]).
  */
 class JevGate(
-    private val client: JevClient,
+    private val client: JevDecider,
     private val hybrid: Boolean,
     private val termRepair: Boolean,
     private val times: Boolean,
     private val vocabulary: List<String>,
     private val screenVocabulary: List<String> = emptyList(),
+    private val corrections: List<CorrectionLearning.Fix> = emptyList(),
 ) {
-    /** [fromScreen]: names that were corrected to a word seen on screen (and are not custom words yet). */
-    class Outcome(val text: String, val needsLlm: Boolean, val log: String, val fromScreen: List<String> = emptyList())
+    /**
+     * [fromScreen]: names that were corrected to a word seen on screen (and are not custom words yet).
+     * [flags]: what Jev still finds wrong with [text]; empty if the gate failed.
+     */
+    class Outcome(
+        val text: String,
+        val needsLlm: Boolean,
+        val log: String,
+        val fromScreen: List<String> = emptyList(),
+        val flags: Set<String> = emptySet(),
+    )
 
     suspend fun run(input: String): Outcome {
         val started = (System.nanoTime() / 1_000_000)
@@ -29,82 +45,127 @@ class JevGate(
         var text = input
         val fromScreen = ArrayList<String>()
         try {
-            if (termRepair && (vocabulary.isNotEmpty() || screenVocabulary.isNotEmpty()) && left() > 600) {
-                try {
-                    // Matched locally against the custom words and the on-screen names; only the names that
-                    // actually matched something are told to Jev, never the screen's vocabulary as a whole.
-                    val cands = TermRepair.find(text, vocabulary, screenVocabulary)
-                    log.append("screen=${screenVocabulary.size} cands=${cands.size} ")
-                    if (cands.isNotEmpty()) {
-                        val a = client.decide(
-                            mapOf("transcript" to text, "known_names" to (vocabulary + cands.map { it.term }).distinct()),
-                            TermRepair.questions(cands, onScreen = screenVocabulary.toSet() - vocabulary.toSet()),
-                            timeout(),
-                        )
-                        val accepted = cands.filterIndexed { i, _ -> (a.probs["t$i"] ?: 0.0) >= JevConfig.TERM_THRESHOLD }
-                        if (accepted.isNotEmpty()) text = TermRepair.apply(text, accepted)
-                        val screenOnly = screenVocabulary.toSet() - vocabulary.toSet()
-                        accepted.filter { it.term in screenOnly }.forEach { fromScreen.add(it.term) }
-                        log.append("terms=${accepted.size}/${cands.size} ")
-                        // Numbers only, never the words: similarity / Jev probability / source (C custom, S screen).
-                        log.append(
-                            "cand=" + cands.mapIndexed { i, c ->
-                                "%.2f/%.2f/%s".format(c.similarity, a.probs["t$i"] ?: 0.0, (if (c.term in vocabulary) "C" else "S") + (if (c.soundsAlike) "P" else ""))
-                            } + " ",
-                        )
+            return coroutineScope {
+                val matching = termRepair && (vocabulary.isNotEmpty() || screenVocabulary.isNotEmpty())
+                // Matched locally against the custom words and the on-screen terms; only the terms that
+                // actually matched something are told to Jev, never the screen's vocabulary as a whole.
+                val matched = if (matching) TermRepair.find(input, vocabulary, screenVocabulary) else emptyList()
+                // A fix the user has made before beats a guess by similarity over the same words.
+                val learned = CorrectionLearning.find(input, corrections)
+                val cands = (learned + matched.filter { m -> learned.none { m.start < it.end && it.start < m.end } })
+                    .take(JevConfig.TERM_MAX)
+                if (matching) log.append("screen=${screenVocabulary.size} ")
+                if (matching || learned.isNotEmpty()) log.append("cands=${cands.size} learned=${learned.size} ")
+                val timeCands = if (times) ClockTimes.find(input) else emptyList()
+
+                val termsCall = if (cands.isEmpty()) null else async { attempt { askTerms(input, cands, timeout()) } }
+                val flagsCall = async { attempt { ask(input, timeCands, timeout()) } }
+                // Asked ahead only when it is very likely to be needed, since it is a question for every word.
+                val deleteCall = if (hybrid && looksDisfluent(input)) {
+                    async { attempt { deleteFillers(input, timeout()) } }
+                } else {
+                    null
+                }
+
+                var accepted = emptyList<TermRepair.Candidate>()
+                termsCall?.await()?.onSuccess { found ->
+                    accepted = cands.filterIndexed { i, _ -> (found["t$i"] ?: 0.0) >= JevConfig.TERM_THRESHOLD }
+                    val screenOnly = screenVocabulary.toSet() - vocabulary.toSet()
+                    accepted.filter { it.term in screenOnly && ScreenVocabulary.isNameLike(it.term) }.forEach { fromScreen.add(it.term) }
+                    log.append("terms=${accepted.size}/${cands.size} ")
+                    // Numbers only, never the words: similarity / Jev probability / source (C custom, S screen).
+                    log.append(
+                        "cand=" + cands.mapIndexed { i, c ->
+                            "%.2f/%.2f/%s".format(c.similarity, found["t$i"] ?: 0.0, (if (c.learned) "L" else if (c.term in vocabulary) "C" else "S") + (if (c.soundsAlike) "P" else ""))
+                        } + " ",
+                    )
+                }?.onFailure { log.append("terms_error=${it.javaClass.simpleName} ") } // must not stop the rest
+                // The names are written in even if the other request fails.
+                text = TermRepair.apply(input, accepted)
+
+                val probs = flagsCall.await().getOrThrow()
+                if (timeCands.isNotEmpty()) {
+                    // Names and times were both found in the text as spoken, so they are written in together.
+                    val (_, decisions) = ClockTimes.apply(input, timeCands, probs)
+                    val timeEdits = timeCands.zip(decisions).mapNotNull { (c, d) ->
+                        val replacement = d.replacement ?: return@mapNotNull null
+                        if (accepted.any { c.start < it.end && it.start < c.end }) return@mapNotNull null
+                        TermRepair.Candidate(1.0, c.start, c.end, c.heard, replacement)
                     }
-                } catch (e: Exception) {
-                    log.append("terms_error=${e.javaClass.simpleName} ") // must not stop the rest
+                    text = TermRepair.apply(input, accepted + timeEdits)
+                    log.append("times=${timeEdits.size}/${decisions.size} ")
                 }
-            }
+                val newSentence = probs.remove("new_sentence")
+                var hits = flagged(probs)
+                log.append("flags=$hits ")
 
-            val timeCands = if (times) ClockTimes.find(text) else emptyList()
-            val probs = ask(text, timeCands, timeout())
-            if (timeCands.isNotEmpty()) {
-                val (normalized, decisions) = ClockTimes.apply(text, timeCands, probs)
-                text = normalized
-                log.append("times=${decisions.count { it.replacement != null }}/${decisions.size} ")
-            }
-            val newSentence = probs.remove("new_sentence")
-            var hits = JevConfig.PROBLEM_FLAGS.filter { (probs[it] ?: 0.0) >= JevConfig.THRESHOLD }.toSet()
-            log.append("flags=$hits ")
-            // The "numbers" answer was given for the text as spoken: a time that has just become digits may have been
-            // the only number in it, and then there is nothing left for the LLM to do.
-            if ("numbers" in hits && timeCands.isNotEmpty() && text != input && left() > 600) {
-                try {
-                    val again = ask(text, emptyList(), timeout())
-                    if ((again["numbers"] ?: 0.0) < JevConfig.THRESHOLD) hits = hits - "numbers"
-                    log.append("recheck_numbers=${again["numbers"]?.let { "%.2f".format(it) }} ")
-                } catch (e: Exception) {
-                    log.append("recheck_error=${e.javaClass.simpleName} ")
+                // A restatement or self-correction ("Anna, no wait, Maria") is no job for deleting words one by one: that
+                // kept "wait" and dropped "Anna". The LLM gets the text as spoken instead.
+                var cleaned = false
+                if (hybrid && "disfluent" in hits && "restated" !in hits && left() > 600) {
+                    // The answer asked ahead is for the text as spoken; after a name or time edit it is asked again.
+                    val deletion = if (deleteCall != null && text == input) {
+                        deleteCall.await()
+                    } else {
+                        val current = text
+                        attempt { deleteFillers(current, timeout()) }
+                    }
+                    deletion.onSuccess {
+                        // Surrounding space is not a change worth another question.
+                        if (it != text.trim()) text = it
+                        hits = hits - "disfluent"
+                        cleaned = true
+                    }.onFailure { log.append("clean_error=${it.javaClass.simpleName} ") } // the uncleaned text stays
                 }
-            }
+                deleteCall?.cancel()
 
-            // A restatement or self-correction ("Anna, no wait, Maria") is no job for deleting words one by one: that
-            // kept "wait" and dropped "Anna". The LLM gets the text as spoken instead.
-            if (hybrid && "disfluent" in hits && "restated" !in hits && left() > 600) {
-                try {
-                    val cleaned = deleteFillers(text, timeout())
-                    val changed = cleaned != text.trim()
-                    text = cleaned
-                    hits = hits - "disfluent"
-                    if (hits.isNotEmpty() && changed && left() > 600) {
-                        // With the fillers gone, does anything still look wrong? Cleaning can fix what looked broken.
-                        val after = ask(cleaned, emptyList(), timeout())
+                // The flags were answered for the text as spoken. A corrected name, a time now in digits or removed
+                // fillers can leave nothing for the LLM to do. A restatement goes to the LLM whatever the answer.
+                if (text != input && hits.isNotEmpty() && "restated" !in hits && left() > 600) {
+                    val current = text
+                    attempt { ask(current, emptyList(), timeout()) }.onSuccess { after ->
                         after.remove("new_sentence")
-                        hits = JevConfig.PROBLEM_FLAGS.filter { (after[it] ?: 0.0) >= JevConfig.THRESHOLD }.toSet() - "disfluent"
-                    }
-                } catch (e: Exception) {
-                    log.append("clean_error=${e.javaClass.simpleName} ") // the uncleaned text stays
+                        hits = flagged(after)
+                        if (cleaned) hits = hits - "disfluent"
+                        log.append("recheck=$hits ")
+                    }.onFailure { log.append("recheck_error=${it.javaClass.simpleName} ") }
                 }
+                if (hybrid && newSentence != null && text.isNotBlank()) text = setFirstLetter(text, newSentence)
+                Outcome(text, needsLlm = hits.isNotEmpty(), log = log.toString(), fromScreen = fromScreen, flags = hits)
             }
-            if (hybrid && newSentence != null && text.isNotBlank()) text = setFirstLetter(text, newSentence)
-            return Outcome(text, needsLlm = hits.isNotEmpty(), log = log.toString(), fromScreen = fromScreen)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             // The gate itself failed: keep what we have and let the LLM run as it did without Jev.
             return Outcome(text, needsLlm = true, log = log.append("gate_error=${e.javaClass.simpleName}").toString())
         }
     }
+
+    /** A failed request as a value, so that it does not take down the requests running beside it. */
+    private suspend fun <T> attempt(block: suspend () -> T): Result<T> =
+        try {
+            Result.success(block())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+
+    private fun flagged(probs: Map<String, Double>): Set<String> =
+        JevConfig.PROBLEM_FLAGS.filter { (probs[it] ?: 0.0) >= JevConfig.THRESHOLD }.toSet()
+
+    private fun looksDisfluent(text: String): Boolean {
+        val words = text.trim().split(Regex("\\s+")).map { norm(it) }
+        if (words.size > JevConfig.MAX_DELETE_WORDS) return false
+        return words.any { it in JevConfig.FILLERS } || words.zipWithNext().any { (a, b) -> a.isNotEmpty() && a == b }
+    }
+
+    private suspend fun askTerms(text: String, cands: List<TermRepair.Candidate>, timeoutMs: Long): Map<String, Double> =
+        client.decide(
+            mapOf("transcript" to text, "known_terms" to (vocabulary + cands.map { it.term }).distinct()),
+            TermRepair.questions(cands, onScreen = screenVocabulary.toSet() - vocabulary.toSet()),
+            timeoutMs,
+        ).probs
 
     private suspend fun ask(text: String, timeCands: List<ClockTimes.Candidate>, timeoutMs: Long): MutableMap<String, Double> {
         val qs = LinkedHashMap<String, JevQuestion>()

@@ -66,24 +66,49 @@ it keeps rising across upstream merges. Release tags are `v<name>`.
   (`verifyBergamotLib` is not wired into `preBuild`). `:wear` is not included; `wear/` stays.
 
 **Jev gate (`dictate/jev/`)**, wired in `DictateController.postProcessTranscript`
-- `JevClient` calls OpenRouter `/api/alpha/decisions`, one batched request per step. It is an alpha API; the gate
-  fails open, so the LLM runs as it would without Jev.
-- `JevGate` order: term repair, one call for the problem flags (`misheard`, `broken`, `mixed_language`,
-  `disfluent`, `restated`, `list`, `numbers`), clock times and `new_sentence`; then, if `disfluent` and not
-  `restated` (deleting word by word mangles a self-correction), filler removal and a re-check; then the first
-  letter's case. The LLM runs only when a flag other than `disfluent` remains (`Outcome.needsLlm`). Budgets and
-  thresholds are in `JevConfig`.
+- `JevClient` calls OpenRouter `/api/alpha/decisions`, one batched request per step; cancelling the coroutine
+  cancels the request. The gate takes a `JevDecider`, so tests use a stand-in. It is an alpha API; the gate fails
+  open, so the LLM runs as it would without Jev.
+- `JevGate` order: at the same time, on the text as spoken, term repair, the problem flags (`misheard`, `broken`,
+  `mixed_language`, `disfluent`, `restated`, `list`, `numbers`) with clock times and `new_sentence`, and, only if
+  the text visibly has fillers or a doubled word, filler removal. Names and times are then written in together. If
+  `disfluent` and not `restated` (deleting word by word mangles a self-correction), filler removal applies (asked
+  again if the text had changed or it was not asked ahead). If the text changed and a flag remains, the flags are
+  asked once more. Then the first letter's case. The LLM runs only when a flag other than a handled `disfluent`
+  remains (`Outcome.needsLlm`). Budgets and thresholds are in `JevConfig`.
 - `ClockTimes`: numeric and spoken times in English and Danish; ambiguous ones default to PM; explicit a.m./p.m. is
   left alone; a bare "twelve" is never a time.
 - `TermRepair`: fuzzy match against custom words (cutoff 0.78) and on-screen names (0.6, same first letter), plus
-  sound matching (`skeleton()` folds consonants and voicing).
+  sound matching (`skeleton()` folds consonants and voicing). Ordinary screen words have a separate 150-word
+  allowance. They match single words with the same initial at 0.85, or 0.75 with
+  identical consonant skeletons of length three or more. Only names and identifiers feed automatic screen learning.
 - `ScreenVocabulary` + `DictateAccessibilityService.visibleTexts()`: one on-demand read of visible window text when a
-  dictation finishes (skips own windows and password fields; node and time limits).
+  dictation finishes, and at each pause with clean while you talk (skips own windows and password fields; node and
+  time limits).
+- Clean while you talk (`dictate__jev_clean_ahead`, off by default, live text only): at each pause
+  (`onFinalSegment`; for a stream that replaces its whole text, after 600 ms without a change)
+  `DictateController.cleanAhead` runs `DictateJev.commands` and `postProcessTranscript` with `RequestMemo.Ahead` in
+  the coroutine context. All Jev calls there and `requestRewordRaw` go through `RequestMemo.shared`, so the stop
+  reuses identical requests and sends anything else as before. **Anything in that chain with a side effect must check
+  `RequestMemo.isAhead()`** (UI state, notices, learning, statistics). `endCleanAhead` clears the memo at a new
+  session, cancel, interrupt and after the finalize. Cleaning sentence by sentence was tested and rejected: it broke
+  self-corrections across sentences and some numbers, and was often no faster.
 - `JevLearning`: a name corrected from the screen three times becomes a custom word. The log never says which.
-- `LocalTextRules`: the cancel and submit words. They run first in `finalizeAndCommit`.
+- Learning from hand corrections (off by default, floating button only): `CorrectionWatch` (no Android) finds small
+  swaps in the field's text, `CorrectionLearning` asks Jev whether each fixed a mishearing, stores
+  `heard<TAB>meant<TAB>count` and offers a pair seen twice to the gate's term step, where Jev decides again in
+  context. `CorrectionLearner` runs one watch: started by the controller after the commit, fed by the service's
+  text-changed events (never a node fetch there), ended by an emptied field, 60 s, or any write by the service's
+  companion (so our own writes are not learned). Log tag `DictateLearn`: counts only; `events=0` means the app
+  reported no text changes.
+- `LocalTextRules`: the cancel and submit words. `DictateJev.commands` runs them first in `finalizeAndCommit`.
+  A word that continues a sentence (`Result.inSentence`) goes to `CommandCheck`, one Jev question; no key, no
+  answer or an error means it is a command.
 - `JevDefaults.seed` (once per `VERSION`, at app start): OpenRouter account defaults without a key, the model with
   reasoning `none` (it answers nothing otherwise), and the "Jev fix-up" auto prompt. Rows the user has not edited are
-  upgraded. Behind the gate the LLM's answer is kept only if its length is 0.5 to 1.5 times the input.
+  upgraded. Behind the gate the LLM's answer is kept only if `FixCheck.isFix` says it is a fix: 0.5 to 1.5 times the
+  input length, or shorter with no new words and only numbers and fillers gone (or Jev flags `restated` and the input
+  is short). Test changes there with `FixCheckTest`, including answers that must be thrown away.
 
 **Pill (`dictate/overlay/`)**: `DictateBubbleController`, `BubbleSnoozeUi`. Opacity is the *window's* alpha: a view
 with alpha below 1 draws through an offscreen layer that clips the button's shadow, so never set `alpha` on the skin
@@ -95,7 +120,10 @@ and settles it at a pause. Only the finished, processed text goes into the field
 
 **Styles per app**: `dictate/styles/AppStyles`, one JSON preference. The first enabled style listing the foreground
 package wins. The tone is appended to the last auto-apply prompt (or makes its own request if none runs); the layout
-is deterministic. The single-call multimodal path gets the layout, not the tone.
+is deterministic. The single-call multimodal path gets the layout, not the tone. A ready-made tone is saved as its
+text: when you change or remove one, upgrade the old text in `AppStyles.Serializer`. A tone must not invite the model to
+shorten or rephrase ("relaxed and short" turned "Shall I wait?" into other questions); test a new one with the real
+model and short made-up questions.
 
 **App screens**: four tabs, Home, Dictionary, Tone and Settings (`settings/slim/`). The tab bar and its routes are
 `SlimTab` in `SlimUi.kt`, which also holds the shared page, card, row and button pieces; use `SlimPage` for a new
@@ -124,6 +152,7 @@ column of limited width. Check both shapes after changing a screen.
 - `DictateJev gate ms=… needsLlm=… changed=… chars=a->b screen=N cands=M terms=accepted/M cand=[…] flags=[…]`
 - `DictateJev llm …`, `rules …`, `seeded LLM defaults …`
 - `DictateLive session …`, `DictateStyle …`, and upstream's `DictateLatency`
+- `DictateAhead sent=… used=… waitedMs=…` after a recording with early requests; `gate` and `llm` lines say `ahead=`
 
 ## Gotchas
 
@@ -137,6 +166,11 @@ column of limited width. Check both shapes after changing a screen.
 
 Upstream tests that read the deleted keyboard assets are excluded in `app/build.gradle.kts`.
 
-`app/src/test/.../dictate/jev/JevPortTest.kt`, `dictate/styles/AppStylesTest.kt`, `app/setup/SlimSetupPlanTest.kt`,
+`app/src/test/.../dictate/jev/JevPortTest.kt`, `dictate/jev/JevGateTest.kt`, `dictate/jev/CorrectionTest.kt`,
+`dictate/jev/RequestMemoTest.kt`, `dictate/jev/FixCheckTest.kt`, `dictate/styles/AppStylesTest.kt`, `app/setup/SlimSetupPlanTest.kt`,
 `app/settings/slim/SlimScreenPlanTest.kt` and `dictate/openrouter/OpenRouterOAuthTest.kt`. `JevLiveTest` calls the real
 API with made-up sentences and runs only when `JEV_KEY` is set. Run them after changes to `dictate/jev/`.
+
+`CleanupBenchTest` and `CorrectionBenchTest` (shared code in `BenchSupport.kt`) measure the same features against the
+real models and print `BENCH|` lines. They also need `JEV_KEY`, take some minutes and cost a few cents. The lines are
+in `app/build/test-results/`. Some language model requests can fail with a rate limit.

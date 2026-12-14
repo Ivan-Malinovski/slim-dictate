@@ -108,7 +108,10 @@ import dev.patrickgold.florisboard.dictate.recognition.RecognitionSink
 import dev.patrickgold.florisboard.dictate.snippet.SnippetTriggers
 import dev.patrickgold.florisboard.ime.text.key.KeyVariation
 import dev.patrickgold.florisboard.keyboardManager
+import dev.patrickgold.florisboard.dictate.jev.CorrectionLearner
 import dev.patrickgold.florisboard.dictate.jev.DictateJev
+import dev.patrickgold.florisboard.dictate.jev.FixCheck
+import dev.patrickgold.florisboard.dictate.jev.RequestMemo
 import dev.patrickgold.florisboard.lib.util.AppVersionUtils
 import org.florisboard.lib.kotlin.curlyFormat
 import kotlinx.coroutines.CancellationException
@@ -786,6 +789,11 @@ object DictateController {
     // the wait at once, so this only sets how promptly silence and a drained queue are noticed.
     private const val REALTIME_TAIL_POLL_MS = 50L
 
+    // Clean while you talk (local addition): how long after a settled piece, or after the last change of a
+    // stream that replaces its whole text, the requests go out. A new word in that time calls them off.
+    private const val CLEAN_AHEAD_AFTER_PIECE_MS = 250L
+    private const val CLEAN_AHEAD_AFTER_CHANGE_MS = 600L
+
     // How long a lost microphone (#411) is left to settle before the route is decided again. A single
     // disconnect arrives as a burst of removals and the audio service needs a moment to agree on what is
     // left, so re-routing on the first event would only mean re-routing again on the third.
@@ -1437,6 +1445,7 @@ object DictateController {
         // Tear down any realtime stream (#128) and remove the live provisional text from the field. Set the
         // cancelled flag first so any stream callback still queued on the main thread can't re-add the text.
         realtimeCancelled = true
+        endCleanAhead()
         realtimeSession?.cancel()
         realtimeSession = null
         realtimeClosed = null
@@ -2511,6 +2520,55 @@ object DictateController {
     /** The style of the app in front for this dictation (local addition, see [AppStyles]); null for none. */
     private var styleThisDictation: AppStyle? = null
 
+    private fun foregroundStyle(): AppStyle? = prefs.dictate.appStyles.get()
+        .forPackage(DictateAccessibilityService.foregroundPackage.value)
+        ?.takeIf { !it.isEmpty }
+
+    // --- Clean while you talk (local addition) ---------------------------------------------------
+
+    /** The early pass over what has been said so far. */
+    private var aheadJob: Job? = null
+
+    /**
+     * At a pause in a live recording, runs the cleanup on [transcript] as the stop would, only to send its
+     * requests early ([RequestMemo]). Nothing is written and no state changes. If nothing more is said, the
+     * stop finds the answers ready; else they are not used and the text is cleaned again.
+     */
+    private fun cleanAhead(context: Context, transcript: String, waitMs: Long) {
+        aheadJob?.cancel()
+        if (!prefs.dictate.jevCleanAhead.get() || !prefs.dictate.jevEnabled.get()) return
+        if (realtimeSession == null || realtimeCancelled || livePromptArmed || transcript.isBlank()) return
+        aheadJob = scope.launch(RequestMemo.Ahead) {
+            // A word right after the pause cancels this before anything is sent.
+            delay(waitMs)
+            try {
+                val rules = DictateJev.commands(prefs, transcript)
+                if (rules.cancelled || rules.text.isBlank()) return@launch
+                // An instruction for the model rather than text to clean.
+                val trigger = commandTrigger()
+                if (trigger.isNotEmpty() && CommandTrigger.instructionFor(rules.text, trigger) != null) return@launch
+                postProcessTranscript(
+                    context, TranscriptHandover.continuation(realtimeHandedOver, rules.text), foregroundStyle(),
+                )
+            } catch (c: CancellationException) {
+                throw c
+            } catch (e: Exception) {
+                // The class only: a message could quote the text.
+                Log.i("DictateAhead", "failed ${e.javaClass.simpleName}")
+            }
+        }
+    }
+
+    /** Forgets the early requests of a recording that is over, and logs how many of them were of use. */
+    private fun endCleanAhead() {
+        aheadJob?.cancel()
+        aheadJob = null
+        val stats = RequestMemo.shared.clear()
+        if (stats.sent > 0) {
+            Log.i("DictateAhead", "sent=${stats.sent} used=${stats.used} waitedMs=${stats.waitedMs}")
+        }
+    }
+
     private suspend fun finalizeAndCommit(
         appContext: Context,
         rawText: String,
@@ -2546,12 +2604,10 @@ object DictateController {
         swallowedRewording = null // this dictation's own slate (issue #284)
         // The style of the app this dictation goes into (local addition): its tone is asked of the model in
         // [postProcessTranscript], its layout is applied below, before the replacements.
-        styleThisDictation = prefs.dictate.appStyles.get()
-            .forPackage(DictateAccessibilityService.foregroundPackage.value)
-            ?.takeIf { !it.isEmpty }
+        styleThisDictation = foregroundStyle()
         // Spoken "cancel" drops the dictation, a trailing spoken "submit" is stripped and presses Enter
         // (local addition). Before everything else so every route into here is covered.
-        val rules = DictateJev.localRules(prefs, rawTextIn)
+        val rules = DictateJev.commands(prefs, rawTextIn)
         val rawText = rules.text
         if (rules.cancelled || (rules.submit && rawText.isBlank())) {
             val outSink = sink(appContext)
@@ -2620,7 +2676,13 @@ object DictateController {
             val processed = if (alreadyFormatted) {
                 appendAutoApplySnippets(appContext, text)
             } else {
-                postProcessTranscript(appContext, text)
+                // Slim Dictate: bound automatic cleanup across the gate, retries and early requests.
+                android.util.Log.i("DictateJev", "cleanup start")
+                withTimeoutOrNull(8_000L) { postProcessTranscript(appContext, text) } ?: run {
+                    android.util.Log.w("DictateJev", "cleanup timed out, keeping transcript")
+                    swallowedRewording = java.net.SocketTimeoutException("Automatic cleanup timed out")
+                    appendAutoApplySnippets(appContext, text)
+                }
             }
             applyPendingPrompts(appContext, processed)
         }
@@ -2784,6 +2846,13 @@ object DictateController {
         }
         recordHistory(appContext, dictated, originalForHistory, recordedSeconds, capture, reworded = isLive)
         discardRetainedAudio()
+        // Local addition: learn from the words the user fixes by hand. Not for a sent message (nothing left to
+        // fix) or a live prompt's answer (not heard).
+        if (outputTarget == OutputTarget.OVERLAY && !isLive && inField.isNotEmpty() && capture?.isReplay != true &&
+            !(prefs.dictate.autoEnter.get() || submitThisDictation) && CorrectionLearner.isOn()
+        ) {
+            withContext(Dispatchers.IO) { runCatching { DictateAccessibilityService.watchCorrections(casedOutput) } }
+        }
         if (reportSwallowedRewording(appContext)) return
         _state.value = UiState.Idle
         // Both nudges are Smartbar chips: they can only be seen, tapped and dismissed on the keyboard.
@@ -2917,6 +2986,7 @@ object DictateController {
                 ?: if (preset.isCustom) "" else return null
         }
         val language = prefs.dictate.activeInputLanguage.get().takeIf { it != DictateLanguages.DETECT }
+        endCleanAhead()
         realtimeFinal.setLength(0)
         realtimeFailed = false
         realtimeCancelled = false
@@ -3020,6 +3090,7 @@ object DictateController {
                 // tail wait on stop is measuring — not when a queued coroutine got around to the field.
                 realtimeLastTextAt = SystemClock.elapsedRealtime()
                 scope.launch {
+                    if (text.isNotBlank()) aheadJob?.cancel() // still talking
                     showLive(TranscriptJoin.join(realtimeFinal.toString(), text, tightening))
                 }
             }
@@ -3028,6 +3099,7 @@ object DictateController {
                 scope.launch {
                     TranscriptJoin.appendPiece(realtimeFinal, text, tightening)
                     showLive(realtimeFinal.toString())
+                    cleanAhead(appContext, realtimeFinal.toString().trim(), CLEAN_AHEAD_AFTER_PIECE_MS)
                 }
             }
             // The provider's whole transcript so far (Gemini Live, #488). showLive already works from the
@@ -3038,6 +3110,8 @@ object DictateController {
                     realtimeFinal.setLength(0)
                     realtimeFinal.append(text.trim())
                     showLive(realtimeFinal.toString())
+                    // This kind of stream marks no pauses: a while without a change stands for one.
+                    cleanAhead(appContext, realtimeFinal.toString().trim(), CLEAN_AHEAD_AFTER_CHANGE_MS)
                 }
             }
             override fun onError(t: Throwable) { realtimeFailed = true }
@@ -3158,6 +3232,8 @@ object DictateController {
         realtimeClosed = null
         setTranscribing()
         val appContext = context.applicationContext
+        // No further early requests; those under way are picked up by the cleanup below.
+        aheadJob?.cancel()
         transcribeJob = scope.launch {
             try {
                 runCatching { session?.finish() }
@@ -3250,6 +3326,8 @@ object DictateController {
                     _state.value = UiState.Error(appContext.getString(R.string.dictate__error_unknown))
                     endRecognitionWithout("unexpectedError")
                 }
+            } finally {
+                endCleanAhead()
             }
         }
     }
@@ -4182,6 +4260,7 @@ object DictateController {
         _livePromptActive.value = false
         // Realtime (#128): drop the stream; the WAV is stashed below and recoverable via batch as usual.
         realtimeCancelled = true
+        endCleanAhead()
         realtimeSession?.cancel()
         realtimeSession = null
         realtimeClosed = null
@@ -4924,7 +5003,7 @@ object DictateController {
         } catch (c: CancellationException) {
             throw c // the stop button (issue #192) is not a failure and has nothing to report
         } catch (t: Throwable) {
-            if (swallowedRewording == null) swallowedRewording = t
+            if (swallowedRewording == null && !RequestMemo.isAhead()) swallowedRewording = t
             text
         }
 
@@ -4957,16 +5036,24 @@ object DictateController {
      * user's auto-apply prompts in order. Each step is best-effort – a failing step keeps the text so
      * far so the user never loses their dictation. Returns the text to commit.
      */
-    private suspend fun postProcessTranscript(context: Context, rawTranscript: String): String {
+    private suspend fun postProcessTranscript(
+        context: Context,
+        rawTranscript: String,
+        appStyle: AppStyle? = styleThisDictation,
+    ): String {
+        // An early pass (clean while you talk) sends the same requests but shows and records nothing.
+        val ahead = RequestMemo.isAhead()
         if (rawTranscript.isBlank() || DictatePromptDefaults.hasNoWords(rawTranscript)) return rawTranscript
         // Jev in front of the LLM (local addition): fixes names, clock times and fillers, and
         // says whether anything is left that needs the LLM. Never throws; null means "not run".
         var llmAllowed = true
+        var restated = false
         var transcript = rawTranscript
         val gated = DictateJev.gate(prefs, rawTranscript)
         if (gated != null) {
             transcript = gated.text.ifBlank { rawTranscript }
             llmAllowed = gated.needsLlm
+            restated = "restated" in gated.flags
         }
         if (!prefs.dictate.rewordingEnabled.get() || transcript.isBlank()) return transcript
         // Punctuation-only transcripts ("...") are not blank but hold nothing to reword, and a model
@@ -4981,9 +5068,9 @@ object DictateController {
         var text = transcript
 
         // 1) Auto-formatting (spoken cues → Markdown). Low-level prompt, no be-precise suffix.
-        if (prefs.dictate.autoFormattingEnabled.get() && !blockerFree) noteSkippedRewording(context)
+        if (!ahead && prefs.dictate.autoFormattingEnabled.get() && !blockerFree) noteSkippedRewording(context)
         if (canReword && prefs.dictate.autoFormattingEnabled.get()) {
-            _state.value = UiState.Rewording(context.getString(R.string.dictate__status_formatting))
+            if (!ahead) _state.value = UiState.Rewording(context.getString(R.string.dictate__status_formatting))
             // Hint the model with the readable language name ("German"), or "unknown" for auto-detect.
             val languageName = DictateLanguages.englishNameFor(prefs.dictate.activeInputLanguage.get())
             val formatPrompt = DictatePromptDefaults.buildAutoFormattingPrompt(
@@ -5009,7 +5096,7 @@ object DictateController {
         }
         // The app's tone (local addition) rides on the last prompt that asks the model anyway, so a style
         // costs no extra request; without one (Jev found nothing to fix) it gets a request of its own below.
-        val style = styleThisDictation?.takeIf { it.wantsTone }
+        val style = appStyle?.takeIf { it.wantsTone }
         val toneCarrier = if (style != null && canReword) {
             autoApply.lastOrNull { !it.prompt.isNullOrBlank() && it.snippetBody() == null }
         } else {
@@ -5023,21 +5110,20 @@ object DictateController {
                 text += context.transcriptSeparatorBefore(text, snippet) + snippet
                 continue
             }
-            if (!blockerFree) { noteSkippedRewording(context); continue }
+            if (!blockerFree) { if (!ahead) noteSkippedRewording(context); continue }
             if (!canReword) continue
             if (style != null && p === toneCarrier) instruction += "\n\n" + AppStyleTone.addendum(style)
-            _state.value = UiState.Rewording(p.name ?: context.getString(R.string.dictate__status_rewording))
+            if (!ahead) _state.value = UiState.Rewording(p.name ?: context.getString(R.string.dictate__status_rewording))
             val before = text
             val t0 = System.nanoTime()
             val reworded = rewordOrKeep(text) { requestReword(instruction, text, p.reasoning) }
-            // Behind the Jev gate the LLM only fixes: an answer far from the input's length is a
-            // rewrite, not a fix, and the input stays.
-            val rewrite = gated != null && before.isNotBlank() && reworded.length.toDouble() / before.length !in 0.5..1.5
+            // Behind the Jev gate the LLM only fixes: a rewrite is dropped and the input stays (see [FixCheck]).
+            val rewrite = gated != null && !FixCheck.isFix(before, reworded, restated)
             text = if (rewrite) before else reworded
             if (gated != null) {
                 android.util.Log.i(
                     "DictateJev",
-                    "llm ms=${(System.nanoTime() - t0) / 1_000_000} chars=${before.length}->${reworded.length} " +
+                    "llm ahead=$ahead ms=${(System.nanoTime() - t0) / 1_000_000} chars=${before.length}->${reworded.length} " +
                         "changed=${reworded != before} kept=${rewrite || reworded == before} failed=${swallowedRewording != null}",
                 )
             }
@@ -5051,10 +5137,12 @@ object DictateController {
 
     /** The tone of [style] as a request of its own on [text]; the text stays if the model fails or rewrites. */
     private suspend fun rewordForStyle(context: Context, style: AppStyle, text: String, guarded: Boolean): String {
-        _state.value = UiState.Rewording(style.name.ifBlank { context.getString(R.string.dictate__status_rewording) })
+        if (!RequestMemo.isAhead()) {
+            _state.value = UiState.Rewording(style.name.ifBlank { context.getString(R.string.dictate__status_rewording) })
+        }
         val t0 = System.nanoTime()
         val reworded = rewordOrKeep(text) { requestReword(AppStyleTone.standalone(style), text) }
-        val rewrite = guarded && reworded.length.toDouble() / text.length !in 0.5..1.5
+        val rewrite = guarded && !FixCheck.isFix(text, reworded, restated = false)
         // Counts and timing only, never the text.
         android.util.Log.i(
             "DictateStyle",
@@ -5240,11 +5328,14 @@ object DictateController {
         )
         // Reasoning (#141): the account's own setting, unless the prompt asks for a level of its own (#155).
         val reasoningWire = rewordingReasoningWire(account, preset, model, reasoning)
-        val result = client.complete(
-            ChatRequest.ofUser(model, userContent, reasoningEffort = reasoningWire),
-        ).text.trim()
+        // Asked through [RequestMemo]: a request sent while the user still talked is not sent twice.
+        val key = listOf(account.providerId, baseUrlOverrideFor(account), model, reasoningWire, userContent)
+        android.util.Log.i("DictateJev", "llm start ahead=${RequestMemo.isAhead()}")
+        val result = RequestMemo.shared.through(key) {
+            client.complete(ChatRequest.ofUser(model, userContent, reasoningEffort = reasoningWire))
+        }.text.trim()
         // Lifetime statistics (issue #142): every rewording/prompt pass funnels through here.
-        DictateStats.recordRewording(prefs)
+        if (!RequestMemo.isAhead()) DictateStats.recordRewording(prefs)
         return result
     }
 

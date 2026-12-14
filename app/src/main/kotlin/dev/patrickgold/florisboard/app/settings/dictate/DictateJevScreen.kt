@@ -82,7 +82,9 @@ fun DictateJevScreen() {
         val names by prefs.dictate.jevTermRepair.collectAsState()
         val screen by prefs.dictate.jevScreenVocab.collectAsState()
         val learn by prefs.dictate.jevLearnWords.collectAsState()
+        val corrections by prefs.dictate.jevLearnCorrections.collectAsState()
         val times by prefs.dictate.jevTimes.collectAsState()
+        val ahead by prefs.dictate.jevCleanAhead.collectAsState()
         val accounts by prefs.dictate.providerAccounts.collectAsState()
         val jevKey by prefs.dictate.jevApiKey.collectAsState()
         val savedKey = remember(accounts, jevKey) { DictateJev.apiKey(prefs) }
@@ -110,15 +112,15 @@ fun DictateJevScreen() {
                         onCheckedChange = { set(prefs.dictate.jevHybrid, it) },
                     )
                     SlimSwitchRow(
-                        "Names",
-                        summary = "Fixes names it heard wrong",
+                        "Words and names",
+                        summary = "Fixes words and names it heard wrong",
                         checked = names,
                         enabled = enabled,
                         onCheckedChange = { set(prefs.dictate.jevTermRepair, it) },
                     )
                     SlimSwitchRow(
-                        "Look at names on screen",
-                        summary = "Helps spell them. Only names that match what you said are sent.",
+                        "Use words on screen",
+                        summary = "Only matching words and names from your screen are sent to OpenRouter.",
                         checked = screen,
                         enabled = enabled && names,
                         onCheckedChange = { set(prefs.dictate.jevScreenVocab, it) },
@@ -131,11 +133,30 @@ fun DictateJevScreen() {
                         onCheckedChange = { set(prefs.dictate.jevLearnWords, it) },
                     )
                     SlimSwitchRow(
+                        "Learn from your corrections",
+                        summary = "Fix a wrong word right after the floating button types it. Jev sees that sentence.",
+                        checked = corrections,
+                        enabled = enabled,
+                        onCheckedChange = { set(prefs.dictate.jevLearnCorrections, it) },
+                    )
+                    SlimSwitchRow(
                         "Afternoon times",
                         summary = "“Four thirty” becomes 16:30, unless you say a.m.",
                         checked = times,
                         enabled = enabled,
                         onCheckedChange = { set(prefs.dictate.jevTimes, it) },
+                    )
+                }
+
+                SlimSectionLabel("Speed")
+                SlimGroup {
+                    SlimSwitchRow(
+                        "Clean while you talk",
+                        summary = "Ready sooner. Sends your text at each pause, even if you then cancel. " +
+                            "Needs live text (not Whisper).",
+                        checked = ahead,
+                        enabled = enabled,
+                        onCheckedChange = { set(prefs.dictate.jevCleanAhead, it) },
                     )
                 }
 
